@@ -1,0 +1,611 @@
+<title>うたムービー</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Kaku+Gothic+New:wght@400;700;900&family=Shippori+Mincho:wght@600;800&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: a film-editing bench. Left column = five steps (song, lyrics, timing, look, export); right = the preview monitor, sticky on wide screens, on top on phones. */
+:root {
+  --bg: #eceff3;
+  --panel: #ffffff;
+  --panel-2: #f5f7f9;
+  --ink: #18202b;
+  --muted: #5b6676;
+  --line: #d6dce4;
+  --accent: #6c4cf0;     /* stage-light violet */
+  --accent-ink: #ffffff;
+  --accent-soft: #ece7ff;
+  --ok: #17784c;
+  --warn: #8f5600;
+  --warn-bg: #fff2d4;
+  --danger: #b42318;
+  --monitor: #0b0d12;
+  --font-display: "Dela Gothic One", "Hiragino Sans", "Noto Sans JP", system-ui, sans-serif;
+  --font-body: "Zen Kaku Gothic New", "Hiragino Sans", "Noto Sans JP", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+  --r-sm: 6px; --r-md: 12px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #11141a; --panel: #191e26; --panel-2: #1f2530; --ink: #e8ecf2; --muted: #9ba6b6; --line: #2d3642;
+    --accent: #9d86ff; --accent-ink: #120b2b; --accent-soft: #2a2347; --ok: #5fd3a0; --warn: #ffc966; --warn-bg: #2e2511;
+    --danger: #ff8a80; --monitor: #05060a; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #11141a; --panel: #191e26; --panel-2: #1f2530; --ink: #e8ecf2; --muted: #9ba6b6; --line: #2d3642;
+  --accent: #9d86ff; --accent-ink: #120b2b; --accent-soft: #2a2347; --ok: #5fd3a0; --warn: #ffc966; --warn-bg: #2e2511;
+  --danger: #ff8a80; --monitor: #05060a; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.7 var(--font-body);
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 14px 28px;
+}
+button, input, textarea, select { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+header { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+h1 { font-family: var(--font-display); font-size: 24px; margin: 0; letter-spacing: .02em; }
+header p { margin: 0; color: var(--muted); font-size: 13px; }
+.bench { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 420px); gap: 14px; align-items: start; }
+.steps { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.step { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-md); padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.step h2 { margin: 0; font-size: 16px; display: flex; align-items: center; gap: 10px; }
+.step h2 .n { font-family: var(--font-mono); font-size: 12px; width: 24px; height: 24px; border-radius: 50%; display: inline-grid; place-items: center; background: var(--accent-soft); color: var(--accent); }
+.step h2 .st { margin-left: auto; font-size: 12px; font-weight: 700; color: var(--ok); }
+.hint { color: var(--muted); font-size: 13px; margin: 0; }
+.row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.btn { min-height: 38px; padding: 0 14px; border: 1px solid var(--line); background: var(--panel); border-radius: var(--r-sm); cursor: pointer; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; }
+.btn:hover { border-color: var(--muted); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.btn.big { min-height: 64px; font-size: 18px; flex: 1; }
+.btn.sm { min-height: 30px; padding: 0 8px; font-size: 12px; font-family: var(--font-mono); }
+.btn[disabled] { opacity: .45; cursor: not-allowed; }
+.file { position: relative; }
+.file input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+textarea, input[type=text], select { border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--panel); }
+textarea { width: 100%; padding: 10px 12px; min-height: 160px; resize: vertical; line-height: 1.6; }
+input[type=text] { min-height: 38px; padding: 0 10px; width: 100%; }
+select { min-height: 38px; padding: 0 8px; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: var(--r-sm); overflow: hidden; flex-wrap: wrap; }
+.seg button { border: 0; background: transparent; padding: 6px 12px; cursor: pointer; font-weight: 700; font-size: 14px; }
+.seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+.notice { padding: 8px 12px; border-radius: var(--r-sm); background: var(--warn-bg); color: var(--warn); font-size: 13px; margin: 0; }
+.lines { max-height: 320px; overflow-y: auto; border: 1px solid var(--line); border-radius: var(--r-sm); }
+.ln { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 6px 10px; border-bottom: 1px solid var(--line); font-size: 14px; }
+.ln:last-child { border-bottom: 0; }
+.ln.now { background: var(--accent-soft); }
+.ln .t { font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: 12px; color: var(--muted); }
+.ln .tx { overflow-wrap: anywhere; }
+.ln .sec { font-family: var(--font-mono); font-size: 11px; color: var(--accent); }
+.ln .ad { display: flex; gap: 4px; }
+.thumbs { display: flex; gap: 6px; flex-wrap: wrap; }
+.thumbs img { width: 56px; height: 56px; object-fit: cover; border-radius: var(--r-sm); border: 1px solid var(--line); }
+.swatches { display: flex; gap: 6px; flex-wrap: wrap; }
+.swatch { width: 34px; height: 34px; border-radius: 50%; border: 2px solid var(--line); cursor: pointer; }
+.swatch[aria-pressed="true"] { border-color: var(--ink); box-shadow: 0 0 0 2px var(--panel) inset; }
+.ai-note { font-size: 13px; color: var(--ok); margin: 0; }
+.monitor { position: sticky; top: calc(12px + env(safe-area-inset-top, 0px)); display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.screen { background: var(--monitor); border-radius: var(--r-md); padding: 10px; display: grid; place-items: center; }
+canvas { max-width: 100%; max-height: 62vh; width: auto; height: auto; border-radius: 6px; display: block; }
+.transport { display: flex; gap: 8px; align-items: center; }
+.transport .time { font-family: var(--font-mono); font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; margin-left: auto; }
+progress { width: 100%; height: 10px; accent-color: var(--accent); }
+.label { font-size: 12px; font-weight: 700; color: var(--muted); letter-spacing: .08em; }
+.toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); background: var(--ink); color: var(--bg); padding: 8px 16px; border-radius: 999px; font-size: 14px; font-weight: 700; z-index: 20; max-width: calc(100% - 32px); text-align: center; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+@media (max-width: 880px) {
+  .bench { grid-template-columns: minmax(0, 1fr); }
+  .monitor { order: -1; position: static; }
+  canvas { max-height: 50vh; }
+}
+</style>
+
+<header>
+  <h1>うたムービー</h1>
+  <p>曲に合わせて歌詞が流れる動画を作ります。データはこの端末の中だけで扱います。</p>
+</header>
+
+<div class="bench">
+  <div class="steps">
+    <section class="step" aria-labelledby="s1">
+      <h2 id="s1"><span class="n">1</span>曲を選ぶ<span class="st" id="st1"></span></h2>
+      <p class="hint">作った曲の音声ファイル（MP3・M4A・WAV など）を選びます。選ばなくても、歌詞だけで試せます。</p>
+      <div class="row">
+        <span class="btn file">音声ファイルを選ぶ<input id="audioIn" type="file" accept="audio/*" aria-label="音声ファイルを選ぶ"></span>
+        <span class="hint" id="audioName"></span>
+      </div>
+      <label class="label" for="titleIn">曲のタイトル（最初に表示）</label>
+      <input id="titleIn" type="text" maxlength="60">
+      <audio id="audio" preload="auto"></audio>
+    </section>
+
+    <section class="step" aria-labelledby="s2">
+      <h2 id="s2"><span class="n">2</span>歌詞を貼る<span class="st" id="st2"></span></h2>
+      <p class="hint">うたラボの曲シートの歌詞をそのまま貼れます。[Verse] や [Chorus] は画面には出ず、場面の切り替えに使います。</p>
+      <label class="sr" for="lyricsIn">歌詞</label>
+      <textarea id="lyricsIn"></textarea>
+      <div class="row"><button class="btn" id="applyLyrics" type="button">この歌詞を使う</button><span class="hint" id="lyricsInfo"></span></div>
+    </section>
+
+    <section class="step" aria-labelledby="s3">
+      <h2 id="s3"><span class="n">3</span>タイミングを合わせる<span class="st" id="st3"></span></h2>
+      <p class="hint">「合わせ始める」を押して曲を流し、歌詞の行が歌い出す瞬間に「次の行」をタップします。パソコンではスペースキーでも押せます。あとから行ごとに ±0.2 秒で直せます。</p>
+      <div class="row">
+        <button class="btn primary" id="tapStart" type="button">合わせ始める</button>
+        <button class="btn big" id="tapNext" type="button" disabled>次の行</button>
+      </div>
+      <div class="lines" id="lineList" aria-label="歌詞の行とタイミング"></div>
+    </section>
+
+    <section class="step" aria-labelledby="s4">
+      <h2 id="s4"><span class="n">4</span>見た目を決める</h2>
+      <div class="row">
+        <button class="btn primary" id="aiLook" type="button">AI におまかせ</button>
+        <p class="ai-note" id="aiNote"></p>
+      </div>
+      <p class="notice" id="noAi" hidden>この画面では AI を使えません。下から手で選んでください。</p>
+      <span class="label">画面の形</span>
+      <div class="seg" id="aspectSeg" role="group" aria-label="画面の形">
+        <button type="button" data-v="9:16">縦 9:16</button><button type="button" data-v="1:1">正方形</button><button type="button" data-v="16:9">横 16:9</button>
+      </div>
+      <span class="label">文字</span>
+      <div class="seg" id="fontSeg" role="group" aria-label="文字">
+        <button type="button" data-v="gothic">ゴシック</button><button type="button" data-v="pop">ポップ</button><button type="button" data-v="mincho">明朝</button>
+      </div>
+      <span class="label">背景の色</span>
+      <div class="swatches" id="palettes"></div>
+      <span class="label">背景の動き</span>
+      <div class="seg" id="fxSeg" role="group" aria-label="背景の動き">
+        <button type="button" data-v="drift">ゆらぎ</button><button type="button" data-v="rain">雨</button><button type="button" data-v="sparkle">きらめき</button><button type="button" data-v="none">なし</button>
+      </div>
+      <span class="label">写真（任意・場面ごとに切り替わります）</span>
+      <div class="row">
+        <span class="btn file">写真を選ぶ<input id="photoIn" type="file" accept="image/*" multiple aria-label="写真を選ぶ"></span>
+        <button class="btn" id="clearPhotos" type="button">写真を外す</button>
+      </div>
+      <div class="thumbs" id="thumbs"></div>
+    </section>
+
+    <section class="step" aria-labelledby="s5">
+      <h2 id="s5"><span class="n">5</span>動画にする</h2>
+      <p class="hint">曲の長さと同じ時間をかけて、再生しながら録画します。終わるまでこの画面を開いたままにしてください。</p>
+      <div class="row">
+        <button class="btn primary" id="recBtn" type="button">動画を作る</button>
+        <button class="btn" id="recStop" type="button" hidden>中止</button>
+      </div>
+      <progress id="recProg" max="100" value="0" hidden></progress>
+      <p class="hint" id="recInfo"></p>
+      <div class="row" id="saveRow" hidden>
+        <button class="btn primary" id="saveBtn" type="button">動画を保存</button>
+        <span class="hint" id="saveInfo"></span>
+      </div>
+      <p class="notice" id="noRec" hidden>このブラウザは録画に対応していません。パソコンの Chrome か Edge で開いてください。</p>
+    </section>
+  </div>
+
+  <aside class="monitor" aria-label="プレビュー">
+    <div class="screen"><canvas id="cv" width="720" height="1280" aria-label="動画のプレビュー"></canvas></div>
+    <div class="transport">
+      <button class="btn" id="playBtn" type="button">▶ 再生</button>
+      <button class="btn" id="rewBtn" type="button">最初から</button>
+      <span class="time" id="timeLbl">0:00.0</span>
+    </div>
+    <p class="hint" id="exampleNote">見本の歌詞とタイミングが入っています。自分の曲で作るときは、1〜3 を順にやってください。</p>
+  </aside>
+</div>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const KEY = "utamovie.v1";
+  const SIZES = { "9:16": [720, 1280], "1:1": [1080, 1080], "16:9": [1280, 720] };
+  const FONTS = {
+    gothic: { family: '"Zen Kaku Gothic New", sans-serif', weight: 900 },
+    pop: { family: '"Dela Gothic One", sans-serif', weight: 400 },
+    mincho: { family: '"Shippori Mincho", serif', weight: 800 }
+  };
+  const PALETTES = [
+    { name: "夜明け", bg1: "#1d2b64", bg2: "#f8cdda", text: "#ffffff", accent: "#ffd27a" },
+    { name: "深海", bg1: "#0f2027", bg2: "#2c5364", text: "#e8fbff", accent: "#7ee8fa" },
+    { name: "夕焼け", bg1: "#3a1c71", bg2: "#ffaf7b", text: "#fffaf3", accent: "#ffe29a" },
+    { name: "森", bg1: "#0b3d2e", bg2: "#9bd770", text: "#f4fff0", accent: "#e6ff8f" },
+    { name: "モノクロ", bg1: "#111111", bg2: "#555555", text: "#ffffff", accent: "#cccccc" },
+    { name: "ネオン", bg1: "#12002f", bg2: "#ff2e88", text: "#ffffff", accent: "#00f0ff" }
+  ];
+  const EXAMPLE_LYRICS = "[Verse 1]\nまだ青い空に 白い息ひとつ\n時刻表のすみに 昨日をたたむ\n\n[Pre-Chorus]\nエンジンの音が 遠くで目をさます\n\n[Chorus]\n夜明けのバス停で 小さく手をふる\nまだ名前のない 今日をむかえに";
+  const EXAMPLE_TIMES = [1.0, 5.0, 9.0, 13.5, 17.5];
+
+  // ---------- state ----------
+  let st = {
+    title: "夜明けのバス停", lyricsText: EXAMPLE_LYRICS, lines: [], times: EXAMPLE_TIMES.slice(), example: true,
+    aspect: "9:16", font: "gothic", palette: 0, fx: "drift", sectionLooks: null, aiSummary: ""
+  };
+  try { const saved = JSON.parse(localStorage.getItem(KEY) || "null"); if (saved && typeof saved === "object") st = Object.assign(st, saved); } catch {}
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} };
+
+  function parseLyrics(text) {
+    const out = []; let sec = "Intro";
+    for (const raw of String(text).split(/\r?\n/)) {
+      const line = raw.trim();
+      if (!line) continue;
+      const tag = line.match(/^\[(.+?)\]$/);
+      if (tag) { sec = tag[1].trim(); continue; }
+      out.push({ text: line.slice(0, 120), section: sec });
+    }
+    return out.slice(0, 200);
+  }
+  st.lines = parseLyrics(st.lyricsText);
+  const sections = () => { const a = []; for (const l of st.lines) if (!a.includes(l.section)) a.push(l.section); return a; };
+
+  // ---------- audio & clock ----------
+  const audio = $("audio");
+  let hasAudio = false, clock = { playing: false, t0: 0, base: 0 };
+  const now = () => hasAudio ? audio.currentTime : (clock.playing ? clock.base + (performance.now() - clock.t0) / 1000 : clock.base);
+  const duration = () => {
+    if (hasAudio && isFinite(audio.duration)) return audio.duration;
+    const last = st.times.filter((x) => x != null).pop();
+    return (last != null ? last : 0) + 5;
+  };
+  function play() { if (hasAudio) { audio.play().catch(() => toast("再生できませんでした")); } else { clock.t0 = performance.now(); clock.playing = true; } updatePlayBtn(); }
+  function pause() { if (hasAudio) audio.pause(); else { clock.base = now(); clock.playing = false; } updatePlayBtn(); }
+  function seek(t) { t = Math.max(0, t); if (hasAudio) audio.currentTime = t; else { clock.base = t; clock.t0 = performance.now(); } }
+  const isPlaying = () => hasAudio ? !audio.paused : clock.playing;
+  function updatePlayBtn() { $("playBtn").textContent = isPlaying() ? "❚❚ 一時停止" : "▶ 再生"; }
+  audio.addEventListener("ended", () => { updatePlayBtn(); if (tapping) endTap(); });
+  audio.addEventListener("pause", updatePlayBtn);
+  audio.addEventListener("play", updatePlayBtn);
+
+  $("audioIn").addEventListener("change", (e) => {
+    const f = e.target.files && e.target.files[0]; if (!f) return;
+    if (audio.src) URL.revokeObjectURL(audio.src);
+    audio.src = URL.createObjectURL(f); hasAudio = true;
+    $("audioName").textContent = f.name;
+    if (st.example) { st.example = false; st.times = st.lines.map(() => null); }
+    if (!st.title || st.title === "夜明けのバス停") st.title = f.name.replace(/\.[^.]+$/, "").slice(0, 60);
+    $("titleIn").value = st.title;
+    save(); renderAll();
+  });
+  $("titleIn").addEventListener("input", (e) => { st.title = e.target.value; save(); });
+
+  // ---------- lyrics ----------
+  $("applyLyrics").addEventListener("click", () => {
+    const lines = parseLyrics($("lyricsIn").value);
+    if (!lines.length) return toast("歌詞が空です");
+    st.lyricsText = $("lyricsIn").value; st.lines = lines; st.times = lines.map(() => null);
+    st.example = false; st.sectionLooks = null; st.aiSummary = "";
+    save(); renderAll(); toast(lines.length + " 行を読み込みました。次はタイミングです");
+  });
+
+  // ---------- timing ----------
+  let tapping = false, tapIndex = 0;
+  $("tapStart").addEventListener("click", () => {
+    if (!st.lines.length) return toast("先に歌詞を入れてください");
+    if (tapping) { endTap(); return; }
+    tapping = true; tapIndex = 0; st.times = st.lines.map(() => null);
+    $("tapStart").textContent = "合わせるのをやめる"; $("tapNext").disabled = false;
+    seek(0); play(); renderLines();
+  });
+  function tap() {
+    if (!tapping) return;
+    st.times[tapIndex] = Math.round(now() * 10) / 10; tapIndex++;
+    if (tapIndex >= st.lines.length) endTap(); else renderLines(true);
+    save();
+  }
+  function endTap() {
+    tapping = false; $("tapStart").textContent = "合わせ始める"; $("tapNext").disabled = true;
+    pause(); save(); renderAll();
+    const done = st.times.filter((x) => x != null).length;
+    toast(done === st.lines.length ? "全部の行に合わせました" : done + " / " + st.lines.length + " 行まで合わせました");
+  }
+  $("tapNext").addEventListener("click", tap);
+  document.addEventListener("keydown", (e) => {
+    if (tapping && e.code === "Space" && !/INPUT|TEXTAREA/.test(document.activeElement.tagName)) { e.preventDefault(); tap(); }
+  });
+  const fmt = (t) => t == null ? "--:--.-" : Math.floor(t / 60) + ":" + (t % 60).toFixed(1).padStart(4, "0");
+
+  function renderLines(scrollToNow) {
+    const box = $("lineList"); box.textContent = "";
+    if (!st.lines.length) { const p = document.createElement("p"); p.className = "hint"; p.style.padding = "10px"; p.textContent = "まだ歌詞がありません。2 で歌詞を貼ってください。"; box.append(p); return; }
+    st.lines.forEach((l, i) => {
+      const row = document.createElement("div"); row.className = "ln" + (tapping && i === tapIndex ? " now" : "");
+      const t = document.createElement("span"); t.className = "t"; t.textContent = fmt(st.times[i]);
+      const tx = document.createElement("span"); tx.className = "tx";
+      const sec = document.createElement("span"); sec.className = "sec"; sec.textContent = l.section + " ";
+      tx.append(sec, document.createTextNode(l.text));
+      const ad = document.createElement("span"); ad.className = "ad";
+      for (const [lab, d] of [["−0.2", -0.2], ["+0.2", 0.2]]) {
+        const b = document.createElement("button"); b.type = "button"; b.className = "btn sm"; b.textContent = lab;
+        b.disabled = st.times[i] == null || tapping;
+        b.setAttribute("aria-label", (i + 1) + "行目を" + lab + "秒");
+        b.addEventListener("click", () => { st.times[i] = Math.max(0, Math.round((st.times[i] + d) * 10) / 10); save(); renderLines(); });
+        ad.append(b);
+      }
+      const go = document.createElement("button"); go.type = "button"; go.className = "btn sm"; go.textContent = "▶";
+      go.disabled = st.times[i] == null || tapping; go.setAttribute("aria-label", (i + 1) + "行目から再生");
+      go.addEventListener("click", () => { seek(Math.max(0, st.times[i] - 1)); play(); });
+      ad.append(go);
+      row.append(t, tx, ad); box.append(row);
+      if (scrollToNow && i === tapIndex) row.scrollIntoView({ block: "nearest" });
+    });
+  }
+
+  // ---------- look ----------
+  function bindSeg(id, key, after) {
+    $(id).querySelectorAll("button").forEach((b) => b.addEventListener("click", () => { st[key] = b.dataset.v; save(); renderLook(); if (after) after(); }));
+  }
+  bindSeg("aspectSeg", "aspect", sizeCanvas); bindSeg("fontSeg", "font"); bindSeg("fxSeg", "fx", resetParticles);
+  function renderLook() {
+    for (const [id, key] of [["aspectSeg", "aspect"], ["fontSeg", "font"], ["fxSeg", "fx"]]) $(id).querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === st[key])));
+    const pal = $("palettes"); pal.textContent = "";
+    PALETTES.forEach((p, i) => {
+      const b = document.createElement("button"); b.type = "button"; b.className = "swatch";
+      b.style.background = "linear-gradient(135deg," + p.bg1 + "," + p.bg2 + ")";
+      b.setAttribute("aria-label", p.name); b.title = p.name;
+      b.setAttribute("aria-pressed", String(!st.sectionLooks && st.palette === i));
+      b.addEventListener("click", () => { st.palette = i; st.sectionLooks = null; st.aiSummary = ""; save(); renderLook(); });
+      pal.append(b);
+    });
+    $("aiNote").textContent = st.sectionLooks ? "AI の案：" + (st.aiSummary || "場面ごとに色を変えています") : "";
+  }
+
+  // photos (kept in memory only)
+  let photos = [];
+  $("photoIn").addEventListener("change", async (e) => {
+    const files = Array.from(e.target.files || []).slice(0, 12);
+    for (const f of files) {
+      try { photos.push(await createImageBitmap(f)); } catch { toast(f.name + " は読み込めませんでした"); }
+    }
+    renderThumbs();
+  });
+  $("clearPhotos").addEventListener("click", () => { photos = []; renderThumbs(); });
+  function renderThumbs() {
+    const box = $("thumbs"); box.textContent = "";
+    photos.forEach((bm, i) => {
+      const c = document.createElement("canvas"); c.width = 112; c.height = 112;
+      const g = c.getContext("2d"); const s = Math.max(112 / bm.width, 112 / bm.height);
+      g.drawImage(bm, (112 - bm.width * s) / 2, (112 - bm.height * s) / 2, bm.width * s, bm.height * s);
+      const img = document.createElement("img"); img.src = c.toDataURL("image/jpeg", 0.7); img.alt = "写真 " + (i + 1);
+      box.append(img);
+    });
+  }
+
+  // AI look
+  let ai = null, aiBusy = false;
+  const HEX = /^#[0-9a-fA-F]{6}$/;
+  $("aiLook").addEventListener("click", async () => {
+    if (!ai || aiBusy) return;
+    if (!st.lines.length) return toast("先に歌詞を入れてください");
+    aiBusy = true; $("aiLook").disabled = true; $("aiNote").textContent = "AI が歌詞を読んでいます…";
+    const secs = sections();
+    const prompt = [
+      "歌詞動画の見た目を決めてください。曲名と歌詞を読んで、場面（セクション）ごとの背景色と動きを選びます。",
+      "必ず次の形の JSON だけを返してください:",
+      '{"summary":"見た目の方針を日本語で1文","font":"gothic|pop|mincho のどれか","fx":"drift|rain|sparkle|none のどれか（全体の基本）","sections":{"セクション名":{"bg1":"#RRGGBB","bg2":"#RRGGBB","text":"#RRGGBB","accent":"#RRGGBB","fx":"drift|rain|sparkle|none"}}}',
+      "条件: text は bg1・bg2 のどちらの上でも読める明るさにする。サビ（Chorus）は他より明るく華やかに。セクション名は次の一覧のものをそのまま使う: " + secs.join(", "),
+      "", "曲名: " + (st.title || "無題"), "歌詞:", st.lines.map((l) => "[" + l.section + "] " + l.text).join("\n").slice(0, 6000)
+    ].join("\n");
+    try {
+      const out = await ai.json(prompt, { cache: false });
+      const looks = {};
+      const src = out && out.sections && typeof out.sections === "object" ? out.sections : {};
+      for (const s of secs) {
+        const v = src[s];
+        if (v && HEX.test(v.bg1) && HEX.test(v.bg2) && HEX.test(v.text)) {
+          looks[s] = { bg1: v.bg1, bg2: v.bg2, text: v.text, accent: HEX.test(v.accent) ? v.accent : v.text, fx: ["drift", "rain", "sparkle", "none"].includes(v.fx) ? v.fx : null };
+        }
+      }
+      if (!Object.keys(looks).length) throw { code: "invalid_json" };
+      st.sectionLooks = looks;
+      st.aiSummary = typeof out.summary === "string" ? out.summary.slice(0, 80) : "";
+      if (FONTS[out.font]) st.font = out.font;
+      if (["drift", "rain", "sparkle", "none"].includes(out.fx)) st.fx = out.fx;
+      save(); renderLook(); resetParticles(); toast("AI の案を入れました");
+    } catch (e) {
+      const code = e && e.code;
+      $("aiNote").textContent = "";
+      if (code === "not_granted" || code === "sampling_disabled") { ai = null; $("noAi").hidden = false; $("aiLook").hidden = true; }
+      else toast(code === "rate_limited" ? "少し待ってからもう一度押してください" : "うまく決められませんでした。もう一度押してください");
+    } finally { aiBusy = false; $("aiLook").disabled = !ai; }
+  });
+
+  // ---------- drawing ----------
+  const cv = $("cv"), g = cv.getContext("2d");
+  function sizeCanvas() { const [w, h] = SIZES[st.aspect] || SIZES["9:16"]; cv.width = w; cv.height = h; resetParticles(); }
+  let particles = [];
+  function resetParticles() {
+    particles = Array.from({ length: 60 }, () => ({ x: Math.random(), y: Math.random(), r: Math.random(), s: 0.3 + Math.random() }));
+  }
+  const lineAt = (t) => {
+    let idx = -1;
+    for (let i = 0; i < st.lines.length; i++) if (st.times[i] != null && st.times[i] <= t) idx = i;
+    return idx;
+  };
+  function lookFor(section) {
+    const p = PALETTES[st.palette] || PALETTES[0];
+    const base = { bg1: p.bg1, bg2: p.bg2, text: p.text, accent: p.accent, fx: st.fx };
+    const l = st.sectionLooks && st.sectionLooks[section];
+    return l ? { bg1: l.bg1, bg2: l.bg2, text: l.text, accent: l.accent, fx: l.fx || st.fx } : base;
+  }
+  function wrap(text, maxW) {
+    const out = []; let cur = "";
+    for (const ch of Array.from(text)) {
+      const next = cur + ch;
+      if (g.measureText(next).width > maxW && cur) { out.push(cur); cur = ch.trim() ? ch : ""; } else cur = next;
+    }
+    if (cur) out.push(cur);
+    return out.slice(0, 4);
+  }
+  function draw(t) {
+    const W = cv.width, H = cv.height, S = Math.min(W, H);
+    const idx = lineAt(t);
+    const line = idx >= 0 ? st.lines[idx] : null;
+    const look = lookFor(line ? line.section : (st.lines[0] && st.lines[0].section));
+    const secs = sections();
+    // background
+    const photo = photos.length ? photos[(line ? Math.max(0, secs.indexOf(line.section)) : 0) % photos.length] : null;
+    if (photo) {
+      const z = 1.06 + 0.04 * Math.sin(t / 6);
+      const s = Math.max(W / photo.width, H / photo.height) * z;
+      g.drawImage(photo, (W - photo.width * s) / 2 + Math.sin(t / 9) * S * 0.01, (H - photo.height * s) / 2, photo.width * s, photo.height * s);
+      g.fillStyle = "rgba(0,0,0,0.38)"; g.fillRect(0, 0, W, H);
+    } else {
+      const gr = g.createLinearGradient(0, 0, W * (0.6 + 0.4 * Math.sin(t / 8)), H);
+      gr.addColorStop(0, look.bg1); gr.addColorStop(1, look.bg2);
+      g.fillStyle = gr; g.fillRect(0, 0, W, H);
+    }
+    // motion
+    g.save();
+    if (look.fx === "drift") {
+      for (let i = 0; i < 5; i++) {
+        const x = W * (0.5 + 0.4 * Math.sin(t / (5 + i) + i * 1.7)), y = H * (0.5 + 0.4 * Math.cos(t / (7 + i) + i));
+        const rg = g.createRadialGradient(x, y, 0, x, y, S * 0.45);
+        rg.addColorStop(0, look.accent + "40"); rg.addColorStop(1, look.accent + "00");
+        g.fillStyle = rg; g.fillRect(0, 0, W, H);
+      }
+    } else if (look.fx === "rain") {
+      g.strokeStyle = look.text + "55"; g.lineWidth = Math.max(1, S / 540);
+      for (const p of particles) {
+        const y = ((p.y + t * 0.35 * p.s) % 1.2 - 0.1) * H, x = p.x * W;
+        g.beginPath(); g.moveTo(x, y); g.lineTo(x - S * 0.01, y + S * 0.05 * p.s); g.stroke();
+      }
+    } else if (look.fx === "sparkle") {
+      for (const p of particles) {
+        const a = 0.5 + 0.5 * Math.sin(t * 2 * p.s + p.r * 9);
+        g.fillStyle = look.accent; g.globalAlpha = a * 0.8;
+        const r = S * 0.004 * (1 + p.r * 2);
+        g.beginPath(); g.arc(p.x * W, ((p.y - t * 0.01 * p.s) % 1 + 1) % 1 * H, r, 0, Math.PI * 2); g.fill();
+      }
+      g.globalAlpha = 1;
+    }
+    g.restore();
+    // title card before the first line
+    const f = FONTS[st.font] || FONTS.gothic;
+    const first = st.times.find((x) => x != null);
+    if (!line && st.title) {
+      const a = Math.min(1, t / 0.8) * (first != null ? Math.min(1, Math.max(0, (first - t) / 0.6)) : 1);
+      g.globalAlpha = a; g.fillStyle = look.text; g.textAlign = "center"; g.textBaseline = "middle";
+      g.font = f.weight + " " + Math.round(S * 0.075) + "px " + f.family;
+      const rows = wrap(st.title, W * 0.84);
+      rows.forEach((r, i) => g.fillText(r, W / 2, H / 2 + (i - (rows.length - 1) / 2) * S * 0.095));
+      g.globalAlpha = 1;
+    }
+    // lyric line
+    if (line) {
+      const start = st.times[idx];
+      let end = null;
+      for (let j = idx + 1; j < st.times.length; j++) if (st.times[j] != null) { end = st.times[j]; break; }
+      if (end == null) end = start + 5;
+      const fadeIn = Math.min(1, (t - start) / 0.35), fadeOut = Math.min(1, Math.max(0, (end - t) / 0.35));
+      const a = Math.min(fadeIn, fadeOut), rise = (1 - fadeIn) * S * 0.03;
+      const isChorus = /chorus|サビ|hook/i.test(line.section);
+      const size = Math.round(S * (isChorus ? 0.085 : 0.07));
+      g.font = f.weight + " " + size + "px " + f.family;
+      g.textAlign = "center"; g.textBaseline = "middle";
+      const rows = wrap(line.text, W * 0.84);
+      const lh = size * 1.35, y0 = H * 0.56 - ((rows.length - 1) * lh) / 2 + rise;
+      g.globalAlpha = a;
+      g.shadowColor = "rgba(0,0,0,0.45)"; g.shadowBlur = S * 0.02;
+      g.fillStyle = look.text;
+      rows.forEach((r, i) => g.fillText(r, W / 2, y0 + i * lh));
+      g.shadowBlur = 0;
+      // progress underline in the accent colour
+      const p = Math.min(1, Math.max(0, (t - start) / Math.max(0.5, end - start)));
+      const lw = Math.min(W * 0.6, g.measureText(rows[0] || "").width);
+      g.fillStyle = look.accent; g.fillRect(W / 2 - lw / 2, y0 + (rows.length - 1) * lh + size * 0.8, lw * p, Math.max(3, S * 0.005));
+      g.globalAlpha = 1;
+    }
+    $("timeLbl").textContent = fmt(t) + " / " + fmt(duration());
+    // stop the silent clock at the end
+    if (!hasAudio && clock.playing && t > duration()) { clock.playing = false; clock.base = 0; updatePlayBtn(); if (rec) finishRec(); }
+  }
+  (function loop() { draw(now()); requestAnimationFrame(loop); })();
+
+  $("playBtn").addEventListener("click", () => (isPlaying() ? pause() : play()));
+  $("rewBtn").addEventListener("click", () => seek(0));
+
+  // ---------- recording ----------
+  let rec = null, chunks = [], recBlob = null, recExt = "webm", actx = null, dest = null, progTimer = null;
+  const MIMES = [["video/webm;codecs=vp9,opus", "webm"], ["video/webm;codecs=vp8,opus", "webm"], ["video/webm", "webm"], ["video/mp4", "mp4"]];
+  const canRecord = typeof MediaRecorder !== "undefined" && typeof cv.captureStream === "function";
+  if (!canRecord) { $("noRec").hidden = false; $("recBtn").disabled = true; }
+
+  $("recBtn").addEventListener("click", async () => {
+    if (!canRecord || rec) return;
+    if (!st.times.some((x) => x != null)) return toast("先に 3 でタイミングを合わせてください");
+    const pick = MIMES.find(([m]) => MediaRecorder.isTypeSupported(m));
+    if (!pick) { $("noRec").hidden = false; return; }
+    recExt = pick[1];
+    try { await document.fonts.ready; } catch {}
+    const stream = cv.captureStream(30);
+    if (hasAudio) {
+      try {
+        if (!actx) {
+          actx = new (window.AudioContext || window.webkitAudioContext)();
+          const src = actx.createMediaElementSource(audio);
+          dest = actx.createMediaStreamDestination();
+          src.connect(dest); src.connect(actx.destination);
+        }
+        await actx.resume();
+        dest.stream.getAudioTracks().forEach((tr) => stream.addTrack(tr));
+      } catch { toast("音を録れませんでした。映像だけで作ります"); }
+    }
+    chunks = []; recBlob = null; $("saveRow").hidden = true;
+    rec = new MediaRecorder(stream, { mimeType: pick[0], videoBitsPerSecond: 6_000_000 });
+    rec.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
+    rec.onstop = () => {
+      recBlob = new Blob(chunks, { type: pick[0].split(";")[0] });
+      stream.getVideoTracks().forEach((tr) => tr.stop());
+      $("recInfo").textContent = "できました（" + (recBlob.size / 1048576).toFixed(1) + " MB）。";
+      $("saveRow").hidden = !recBlob.size; rec = null; recUi(false);
+    };
+    seek(0); rec.start(1000); play(); recUi(true);
+    $("recInfo").textContent = "録画しています。最後まで再生すると終わります。";
+    if (hasAudio) audio.addEventListener("ended", finishRec, { once: true });
+  });
+  function finishRec() { if (rec && rec.state !== "inactive") { rec.stop(); pause(); } }
+  $("recStop").addEventListener("click", () => { if (!rec) return; rec.onstop = () => { rec = null; recUi(false); $("recInfo").textContent = "中止しました。"; }; rec.stop(); pause(); });
+  function recUi(on) {
+    $("recBtn").disabled = on; $("recStop").hidden = !on; $("recProg").hidden = !on;
+    clearInterval(progTimer);
+    if (on) progTimer = setInterval(() => { $("recProg").value = Math.min(100, (now() / duration()) * 100); }, 250);
+  }
+
+  let downloads = null;
+  $("saveBtn").addEventListener("click", async () => {
+    if (!recBlob) return;
+    if (!downloads) { $("saveInfo").textContent = "この画面では保存できません。パソコンのブラウザで開いてください。"; return; }
+    const name = ((st.title || "lyric-video").replace(/[\\/:*?"<>|]/g, "").slice(0, 60) || "lyric-video") + "." + recExt;
+    try { await downloads.save({ filename: name, data: recBlob }); $("saveInfo").textContent = "保存しました。"; }
+    catch (e) {
+      const code = e && e.code;
+      $("saveInfo").textContent = code === "declined" ? "保存をやめました。" :
+        code === "host_unavailable" ? "このアプリでは保存できません。ブラウザかパソコンで開いてください。" :
+        code === "rate_limited" ? "少し待ってからもう一度押してください。" : "保存できませんでした。";
+    }
+  });
+
+  // ---------- misc ----------
+  let toastTimer;
+  function toast(m) { const t = $("toast"); t.textContent = m; t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => (t.hidden = true), 2200); }
+  function renderAll() {
+    $("lyricsIn").value = st.lyricsText; $("titleIn").value = st.title || "";
+    $("lyricsInfo").textContent = st.lines.length + " 行";
+    const timed = st.times.filter((x) => x != null).length;
+    $("st1").textContent = hasAudio ? "✓ 曲あり" : "";
+    $("st2").textContent = st.lines.length ? "✓ " + st.lines.length + " 行" : "";
+    $("st3").textContent = timed ? timed + " / " + st.lines.length + " 行" : "";
+    $("exampleNote").hidden = !st.example;
+    renderLines(); renderLook();
+  }
+  sizeCanvas(); renderAll(); renderThumbs();
+
+  const rt = window.claude;
+  if (rt && typeof rt.use === "function") {
+    rt.use("sample").then((s) => { ai = s || null; $("noAi").hidden = !!ai; $("aiLook").hidden = !ai; }, () => { $("noAi").hidden = false; $("aiLook").hidden = true; });
+    rt.use("downloads").then((d) => { downloads = d || null; }, () => {});
+  } else { $("noAi").hidden = false; $("aiLook").hidden = true; }
+})();
+</script>
