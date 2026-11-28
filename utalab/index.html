@@ -1,0 +1,467 @@
+<title>うたラボ</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Kaku+Gothic+New:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: a two-panel studio desk. Left = the conversation, right = the song sheet (style + lyrics) you carry to a music service. Phones switch between them with tabs. */
+:root {
+  --bg: #eef1f4;
+  --panel: #ffffff;
+  --panel-2: #f6f8fa;
+  --ink: #1b2330;
+  --muted: #5d6878;
+  --line: #d8dee6;
+  --accent: #e0662b;      /* the amber of a mixing-desk LED */
+  --accent-ink: #ffffff;
+  --accent-soft: #fde8dc;
+  --me: #2c3a52;
+  --me-ink: #f3f6fa;
+  --ok: #18794e;
+  --warn: #9a5b00;
+  --warn-bg: #fff3d6;
+  --danger: #b42318;
+  --focus: #e0662b;
+  --font-display: "Dela Gothic One", "Hiragino Sans", "Noto Sans JP", system-ui, sans-serif;
+  --font-body: "Zen Kaku Gothic New", "Hiragino Sans", "Noto Sans JP", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  --r-sm: 6px; --r-md: 12px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #12161c; --panel: #1a2028; --panel-2: #202833; --ink: #e9edf2; --muted: #9aa6b5; --line: #2e3845;
+    --accent: #ff8a4c; --accent-ink: #1a1009; --accent-soft: #3a2418; --me: #33445f; --me-ink: #eef2f8;
+    --ok: #5fd3a0; --warn: #ffc966; --warn-bg: #2f2612; --danger: #ff8a80; --focus: #ff8a4c;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #12161c; --panel: #1a2028; --panel-2: #202833; --ink: #e9edf2; --muted: #9aa6b5; --line: #2e3845;
+  --accent: #ff8a4c; --accent-ink: #1a1009; --accent-soft: #3a2418; --me: #33445f; --me-ink: #eef2f8;
+  --ok: #5fd3a0; --warn: #ffc966; --warn-bg: #2f2612; --danger: #ff8a80; --focus: #ff8a4c;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink);
+  font: 15px/1.7 var(--font-body);
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 14px 18px;
+  display: flex; flex-direction: column; gap: 12px;
+}
+button, input, textarea, select { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.top { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.brand { font-family: var(--font-display); font-size: 22px; letter-spacing: .02em; margin: 0; display: flex; align-items: center; gap: 8px; }
+.brand .led { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 10px var(--accent); }
+.top .spacer { flex: 1; }
+.songpick { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; min-width: 0; }
+select, .btn, input[type=text], textarea {
+  border: 1px solid var(--line); background: var(--panel); border-radius: var(--r-sm);
+}
+select { min-height: 38px; padding: 0 10px; max-width: 60vw; }
+.btn { min-height: 38px; padding: 0 14px; cursor: pointer; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; }
+.btn:hover { border-color: var(--muted); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.btn.ghost { background: transparent; border-color: transparent; color: var(--muted); }
+.btn.danger { color: var(--danger); }
+.btn[disabled] { opacity: .5; cursor: not-allowed; }
+.tabs { display: none; gap: 6px; }
+.tabs button { flex: 1; min-height: 40px; border-radius: var(--r-sm); border: 1px solid var(--line); background: var(--panel); font-weight: 700; }
+.tabs button[aria-selected="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.desk { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 12px; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-md); min-height: 0; min-width: 0; display: flex; flex-direction: column; }
+.panel-head { padding: 12px 16px; border-bottom: 1px solid var(--line); display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.panel-head h2 { margin: 0; font-size: 13px; letter-spacing: .12em; color: var(--muted); font-weight: 700; }
+.notice { margin: 10px 16px 0; padding: 8px 12px; border-radius: var(--r-sm); background: var(--warn-bg); color: var(--warn); font-size: 13px; }
+/* chat */
+.log { flex: 1; min-height: 0; overflow-y: auto; padding: 14px 16px; display: flex; flex-direction: column; gap: 12px; }
+.msg { max-width: 88%; padding: 10px 14px; border-radius: 14px; white-space: pre-wrap; word-break: break-word; }
+.msg.ai { background: var(--panel-2); border: 1px solid var(--line); align-self: flex-start; border-top-left-radius: 4px; }
+.msg.me { background: var(--me); color: var(--me-ink); align-self: flex-end; border-top-right-radius: 4px; }
+.msg .note { display: block; margin-top: 6px; font-size: 12px; color: var(--ok); font-weight: 700; }
+.msg.err { background: var(--warn-bg); color: var(--warn); border: 0; }
+.thinking { color: var(--muted); font-size: 14px; display: flex; align-items: center; gap: 8px; }
+.dots span { display: inline-block; width: 6px; height: 6px; margin-right: 3px; border-radius: 50%; background: var(--accent); animation: blink 1.2s infinite; }
+.dots span:nth-child(2) { animation-delay: .2s; } .dots span:nth-child(3) { animation-delay: .4s; }
+@keyframes blink { 0%, 80%, 100% { opacity: .25 } 40% { opacity: 1 } }
+@media (prefers-reduced-motion: reduce) { .dots span { animation: none; opacity: .7; } }
+.choices { display: flex; flex-wrap: wrap; gap: 8px; align-self: flex-start; max-width: 100%; }
+.choice { border: 1px solid var(--accent); color: var(--accent); background: transparent; border-radius: 999px; padding: 4px 12px; cursor: pointer; font-size: 14px; font-weight: 700; }
+.choice:hover { background: var(--accent-soft); }
+.compose { border-top: 1px solid var(--line); padding: 10px 12px; display: flex; gap: 8px; align-items: flex-end; }
+.compose textarea { flex: 1; min-width: 0; resize: none; min-height: 44px; max-height: 160px; padding: 10px 12px; line-height: 1.5; }
+/* sheet */
+.sheet { flex: 1; min-height: 0; overflow-y: auto; padding: 14px 16px 18px; display: flex; flex-direction: column; gap: 16px; }
+.versions { display: flex; gap: 6px; flex-wrap: wrap; margin-left: auto; }
+.versions button { font-family: var(--font-mono); font-size: 12px; border: 1px solid var(--line); background: transparent; border-radius: 999px; padding: 2px 10px; cursor: pointer; }
+.versions button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.titlebox { font-family: var(--font-display); font-size: 24px; line-height: 1.3; border: 0; border-bottom: 2px solid var(--line); border-radius: 0; background: transparent; width: 100%; padding: 4px 0; }
+.meta { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; }
+.meta label { display: flex; flex-direction: column; gap: 2px; font-size: 11px; letter-spacing: .1em; color: var(--muted); font-weight: 700; }
+.meta input { min-height: 36px; padding: 4px 10px; font-size: 14px; letter-spacing: 0; color: var(--ink); font-weight: 500; }
+.meta input.num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.block { display: flex; flex-direction: column; gap: 6px; }
+.block-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.block-head h3 { margin: 0; font-size: 14px; }
+.block-head .hint { color: var(--muted); font-size: 12px; }
+.block-head .btn { margin-left: auto; min-height: 32px; padding: 0 10px; font-size: 13px; }
+.block textarea { width: 100%; padding: 10px 12px; resize: vertical; line-height: 1.6; }
+#style { font-family: var(--font-mono); font-size: 13px; min-height: 70px; }
+#lyrics { min-height: 280px; font-size: 15px; }
+.count { font-family: var(--font-mono); font-size: 11px; color: var(--muted); text-align: right; }
+.count.over { color: var(--danger); }
+.make { border: 1px dashed var(--line); border-radius: var(--r-md); padding: 12px 14px; background: var(--panel-2); }
+.make h3 { margin: 0 0 6px; font-size: 14px; }
+.make ol { margin: 0; padding-left: 1.3em; font-size: 14px; }
+.make .links { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.make .links a { color: var(--accent); font-weight: 700; }
+.empty { color: var(--muted); text-align: center; padding: 32px 12px; font-size: 14px; }
+.toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); background: var(--ink); color: var(--bg); padding: 8px 16px; border-radius: 999px; font-size: 14px; font-weight: 700; z-index: 20; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+@media (max-width: 860px) {
+  .tabs { display: flex; }
+  .desk { grid-template-columns: minmax(0, 1fr); }
+  .desk[data-view="chat"] #sheetPanel, .desk[data-view="sheet"] #chatPanel { display: none; }
+  .panel { min-height: 70vh; }
+  select { max-width: 100%; }
+}
+</style>
+
+<header class="top">
+  <h1 class="brand"><span class="led" aria-hidden="true"></span>うたラボ</h1>
+  <div class="spacer"></div>
+  <div class="songpick">
+    <label class="sr" for="songSel">曲を選ぶ</label>
+    <select id="songSel"></select>
+    <button class="btn" id="newSong" type="button">＋ 新しい曲</button>
+    <button class="btn ghost danger" id="delSong" type="button">削除</button>
+  </div>
+</header>
+
+<div class="tabs" role="tablist" aria-label="表示の切り替え">
+  <button id="tabChat" role="tab" aria-selected="true" type="button">会話</button>
+  <button id="tabSheet" role="tab" aria-selected="false" type="button">曲シート</button>
+</div>
+
+<main class="desk" id="desk" data-view="chat">
+  <section class="panel" id="chatPanel" aria-labelledby="chatH">
+    <div class="panel-head"><h2 id="chatH">会話</h2></div>
+    <p class="notice" id="noAi" hidden>この画面では AI と話せません。曲シートは手で書いて使えます。</p>
+    <div class="log" id="log" aria-live="polite"></div>
+    <form class="compose" id="compose">
+      <label class="sr" for="input">メッセージ</label>
+      <textarea id="input" rows="1" placeholder="どんな曲にしたい？（例：雨の日に聴く、切ないけど前向きなポップ）"></textarea>
+      <button class="btn primary" id="send" type="submit">送る</button>
+      <button class="btn" id="stop" type="button" hidden>止める</button>
+    </form>
+  </section>
+
+  <section class="panel" id="sheetPanel" aria-labelledby="sheetH">
+    <div class="panel-head">
+      <h2 id="sheetH">曲シート</h2>
+      <div class="versions" id="versions" aria-label="バージョン"></div>
+    </div>
+    <div class="sheet" id="sheet">
+      <div class="empty" id="sheetEmpty">まだ曲シートはありません。左の会話で「こんな曲にしたい」と伝えると、AI がタイトル・スタイル・歌詞をここに書きます。</div>
+      <div id="sheetBody" hidden>
+        <div class="block">
+          <label class="sr" for="title">タイトル</label>
+          <input class="titlebox" id="title" type="text" maxlength="80">
+        </div>
+        <div class="meta" style="margin-top:12px">
+          <label>ジャンル<input id="genre" type="text" maxlength="40"></label>
+          <label>ムード<input id="mood" type="text" maxlength="40"></label>
+          <label>BPM<input id="bpm" class="num" type="text" inputmode="numeric" maxlength="3"></label>
+          <label>ボーカル<input id="vocal" type="text" maxlength="30"></label>
+          <label>長さ<input id="length" type="text" maxlength="20"></label>
+          <label>言語<input id="language" type="text" maxlength="20"></label>
+        </div>
+        <div class="block" style="margin-top:16px">
+          <div class="block-head"><h3>スタイル</h3><span class="hint">音楽サービスの「スタイル」欄に貼る英語の指示</span><button class="btn" type="button" data-copy="style">コピー</button></div>
+          <label class="sr" for="style">スタイル</label>
+          <textarea id="style" rows="3" maxlength="400"></textarea>
+          <div class="count" id="styleCount"></div>
+        </div>
+        <div class="block" style="margin-top:16px">
+          <div class="block-head"><h3>歌詞</h3><span class="hint">[Verse] や [Chorus] は曲の構成の目印</span><button class="btn" type="button" data-copy="lyrics">コピー</button></div>
+          <label class="sr" for="lyrics">歌詞</label>
+          <textarea id="lyrics" rows="14"></textarea>
+          <div class="count" id="lyricsCount"></div>
+        </div>
+        <div class="make" style="margin-top:16px">
+          <h3>曲にする</h3>
+          <ol>
+            <li>「スタイル」をコピーして、音楽サービスのスタイル（Style / Genre）欄に貼る</li>
+            <li>「歌詞」をコピーして、歌詞（Lyrics）欄に貼る</li>
+            <li>タイトルを入れて、作成ボタンを押す</li>
+          </ol>
+          <div class="links">
+            <a href="https://www.mureka.ai" target="_blank" rel="noopener">Mureka を開く</a>
+            <a href="https://suno.com" target="_blank" rel="noopener">Suno を開く</a>
+          </div>
+          <p class="hint" style="margin:8px 0 0;font-size:12px;color:var(--muted)">作った曲の使い方（商用利用など）は、使う音楽サービスの規約に従ってください。</p>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script>
+(() => {
+  const KEY = "utalab.v1";
+  const $ = (id) => document.getElementById(id);
+  const RULES = [
+    "あなたは「うたラボ」の作曲パートナーです。ユーザーと日本語で会話しながら、AI音楽サービスに貼るための曲シート（タイトル・スタイル・歌詞）を一緒に作ります。",
+    "",
+    "進め方:",
+    "- 情報が足りないうちは、一度に1〜2個だけ質問する（ジャンル、雰囲気、使う場面、ボーカルの有無と声の感じ、歌詞の言語、テンポ）。質問には、タップで選べる短い選択肢を2〜4個つける。",
+    "- 曲の方向がだいたい決まったら、すぐに曲シートを出す。迷ったら、まず1案を出してから直す。",
+    "- 修正を頼まれたら、曲シート全体を更新して返す（変えていない項目もそのまま入れる）。",
+    "- 返事は短く、3文以内。曲シートの中身を返事に書き写さない。",
+    "",
+    "曲シートの書き方:",
+    "- style: 英語のカンマ区切りの短い指示。ジャンル、ムード、楽器、テンポ感、ボーカルの種類。200文字以内。実在の歌手・バンド・作曲家の名前は書かず、特徴の言葉に言い換える。",
+    "- lyrics: [Intro] [Verse 1] [Pre-Chorus] [Chorus] [Verse 2] [Bridge] [Outro] などの見出しで区切る。3分前後なら Verse 2つ・Chorus 2〜3回。サビは覚えやすく。",
+    "- 既存の曲の歌詞を写したり、少し変えただけのものは書かない。すべて新しく書く。",
+    "- 性的にあからさまな内容、特定の人への誹謗中傷、差別の歌詞は書かない。頼まれたら、返事でやわらかく断り、spec は null にする。",
+    "",
+    "必ず次の形の JSON だけを返す（ほかの文は書かない）:",
+    '{"reply":"日本語の短い返事","choices":["選択肢",...],"spec":null または {"title":"","genre":"","mood":"","bpm":数値,"vocal":"","length":"","language":"","style":"","lyrics":""}}',
+    "choices は質問しないときは空配列。spec は今回作成・更新したときだけ入れ、それ以外は null。"
+  ].join("\n");
+
+  // ---------- state ----------
+  const blankSong = () => ({ id: "s" + Date.now().toString(36), name: "新しい曲", turns: [], versions: [], current: -1, example: false });
+  const exampleSong = () => ({
+    id: "example", name: "見本：夜明けのバス停", example: true, current: 0,
+    turns: [
+      { role: "user", content: "早起きして始発のバスを待ってる時の、静かだけど少し希望がある曲がいい" },
+      { role: "assistant", content: "いいですね。ボーカルは入れますか？声の感じも教えてください。", choices: ["やさしい女性ボーカル", "低めの男性ボーカル", "インスト（歌なし）"] },
+      { role: "user", content: "やさしい女性ボーカルで" },
+      { role: "assistant", content: "曲シートを書きました。ゆっくりめのテンポで、サビだけ少し明るくしています。", choices: ["もう少しテンポを上げて", "サビを英語にして", "このままでいい"], made: true }
+    ],
+    versions: [{
+      title: "夜明けのバス停", genre: "アコースティック・ポップ", mood: "静か・ほのかな希望", bpm: 84,
+      vocal: "やさしい女性ボーカル", length: "約3分", language: "日本語",
+      style: "acoustic pop, gentle female vocal, soft fingerpicked guitar, warm piano, light brushed drums, early morning, hopeful, 84 bpm",
+      lyrics: "[Verse 1]\nまだ青い空に 白い息ひとつ\n時刻表のすみに 昨日をたたむ\n\n[Pre-Chorus]\nエンジンの音が 遠くで目をさます\n\n[Chorus]\n夜明けのバス停で 小さく手をふる\nまだ名前のない 今日をむかえに\n\n[Verse 2]\nイヤホンの中で 流れる古い歌\nほどけた靴ひもを 結びなおす\n\n[Chorus]\n夜明けのバス停で 小さく手をふる\nまだ名前のない 今日をむかえに\n\n[Outro]\nドアが開く 光が入る"
+    }]
+  });
+
+  let store;
+  function load() {
+    try { store = JSON.parse(localStorage.getItem(KEY) || "null"); } catch { store = null; }
+    if (!store || !Array.isArray(store.songs) || !store.songs.length) {
+      store = { songs: [exampleSong()], active: "example" };
+    }
+    if (!store.songs.some((s) => s.id === store.active)) store.active = store.songs[0].id;
+  }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch {} }
+  const song = () => store.songs.find((s) => s.id === store.active);
+  const spec = () => { const s = song(); return s.current >= 0 ? s.versions[s.current] : null; };
+
+  // ---------- render ----------
+  function renderSongs() {
+    const sel = $("songSel");
+    sel.textContent = "";
+    for (const s of store.songs) {
+      const o = document.createElement("option");
+      o.value = s.id; o.textContent = s.name || "無題";
+      if (s.id === store.active) o.selected = true;
+      sel.append(o);
+    }
+    $("delSong").textContent = "削除";
+    deletePending = false;
+  }
+
+  function bubble(cls, text) {
+    const d = document.createElement("div");
+    d.className = "msg " + cls;
+    d.textContent = text;
+    return d;
+  }
+
+  function renderLog() {
+    const log = $("log");
+    log.textContent = "";
+    const s = song();
+    if (s.example) log.append(bubble("err", "これは見本の会話です。「＋ 新しい曲」から自分の曲を作れます。"));
+    if (!s.turns.length) {
+      log.append(bubble("ai", "どんな曲を作りましょう？\n聴く場面や気分、好きな雰囲気など、思いつくまま書いてください。"));
+      log.append(choicesEl(["カフェで流れるような落ち着いた曲", "テンションが上がるダンス曲", "誕生日に贈る曲", "動画のBGM（歌なし）"]));
+    }
+    s.turns.forEach((t, i) => {
+      const b = bubble(t.role === "user" ? "me" : (t.error ? "err" : "ai"), t.content);
+      if (t.made) { const n = document.createElement("span"); n.className = "note"; n.textContent = "♪ 曲シートを更新しました"; b.append(n); }
+      log.append(b);
+      if (t.role === "assistant" && i === s.turns.length - 1 && t.choices && t.choices.length) log.append(choicesEl(t.choices));
+    });
+    if (busy) {
+      const th = document.createElement("div");
+      th.className = "thinking";
+      th.innerHTML = '<span class="dots" aria-hidden="true"><span></span><span></span><span></span></span>';
+      th.append(document.createTextNode("考えています…"));
+      log.append(th);
+    }
+    log.scrollTop = log.scrollHeight;
+  }
+
+  function choicesEl(list) {
+    const wrap = document.createElement("div");
+    wrap.className = "choices";
+    for (const c of list.slice(0, 4)) {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "choice"; b.textContent = String(c);
+      b.disabled = busy || !ai;
+      b.addEventListener("click", () => send(String(c)));
+      wrap.append(b);
+    }
+    return wrap;
+  }
+
+  const FIELDS = ["title", "genre", "mood", "bpm", "vocal", "length", "language", "style", "lyrics"];
+  function renderSheet() {
+    const s = song(), sp = spec();
+    $("sheetEmpty").hidden = !!sp;
+    $("sheetBody").hidden = !sp;
+    const v = $("versions");
+    v.textContent = "";
+    s.versions.forEach((_, i) => {
+      const b = document.createElement("button");
+      b.type = "button"; b.textContent = "v" + (i + 1);
+      b.setAttribute("aria-pressed", String(i === s.current));
+      b.addEventListener("click", () => { s.current = i; save(); renderSheet(); });
+      v.append(b);
+    });
+    if (!sp) return;
+    for (const f of FIELDS) { const el = $(f); if (document.activeElement !== el) el.value = sp[f] == null ? "" : String(sp[f]); }
+    counts();
+  }
+  function counts() {
+    const st = $("style").value.length, ly = $("lyrics").value.length;
+    $("styleCount").textContent = st + " / 200 文字";
+    $("styleCount").classList.toggle("over", st > 200);
+    $("lyricsCount").textContent = ly + " 文字";
+  }
+  function renderAll() { renderSongs(); renderLog(); renderSheet(); $("send").disabled = busy || !ai; $("stop").hidden = !busy; }
+
+  // ---------- editing the sheet by hand ----------
+  for (const f of FIELDS) {
+    $(f).addEventListener("input", () => {
+      const sp = spec(); if (!sp) return;
+      sp[f] = f === "bpm" ? $(f).value.replace(/\D/g, "") : $(f).value;
+      if (f === "title") { song().name = sp.title || song().name; renderSongs(); }
+      counts(); save();
+    });
+  }
+
+  // ---------- copy ----------
+  document.querySelectorAll("[data-copy]").forEach((b) => b.addEventListener("click", () => {
+    const el = $(b.dataset.copy);
+    const text = el.value;
+    if (!text.trim()) return toast("まだ中身がありません");
+    const done = () => toast(b.dataset.copy === "style" ? "スタイルをコピーしました" : "歌詞をコピーしました");
+    try {
+      navigator.clipboard.writeText(text).then(done, () => { el.focus(); el.select(); toast("選択しました。コピーしてください"); });
+    } catch { el.focus(); el.select(); toast("選択しました。コピーしてください"); }
+  }));
+  let toastTimer;
+  function toast(msg) { const t = $("toast"); t.textContent = msg; t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => (t.hidden = true), 1800); }
+
+  // ---------- songs ----------
+  $("songSel").addEventListener("change", (e) => { store.active = e.target.value; save(); renderAll(); });
+  $("newSong").addEventListener("click", () => { const s = blankSong(); store.songs.unshift(s); store.active = s.id; save(); renderAll(); showView("chat"); $("input").focus(); });
+  let deletePending = false;
+  $("delSong").addEventListener("click", () => {
+    if (!deletePending) { deletePending = true; $("delSong").textContent = "本当に削除する"; return; }
+    store.songs = store.songs.filter((s) => s.id !== store.active);
+    if (!store.songs.length) store.songs.push(blankSong());
+    store.active = store.songs[0].id; save(); renderAll(); toast("削除しました");
+  });
+
+  // ---------- tabs (phones) ----------
+  function showView(v) {
+    $("desk").dataset.view = v;
+    $("tabChat").setAttribute("aria-selected", String(v === "chat"));
+    $("tabSheet").setAttribute("aria-selected", String(v === "sheet"));
+  }
+  $("tabChat").addEventListener("click", () => showView("chat"));
+  $("tabSheet").addEventListener("click", () => showView("sheet"));
+
+  // ---------- talking to Claude ----------
+  let ai = null, busy = false, ctl = null;
+  const ERR = {
+    not_granted: "AI の利用が許可されませんでした。曲シートは手で書いて使えます。",
+    sampling_disabled: "このアカウントでは AI を使えません。",
+    rate_limited: "少し使いすぎました。しばらく待ってから送ってください。",
+    session_expired: "ログインが切れました。ページを開き直してください。",
+    refused: "この内容では曲を作れませんでした。言い方を変えてみてください。",
+    invalid_json: "うまく読み取れませんでした。もう一度送ってみてください。",
+    empty_completion: "返事が空でした。もう一度送ってみてください。"
+  };
+
+  function buildInput(userText) {
+    const s = song();
+    const history = s.turns.filter((t) => !t.error).slice(-12).map((t) => ({ role: t.role, content: t.content }));
+    while (history.length && history[0].role !== "user") history.shift();
+    const sp = spec();
+    const now = "【今の曲シート】\n" + (sp ? JSON.stringify(sp) : "まだありません") + "\n\n【ユーザーのメッセージ】\n" + userText;
+    return [{ role: "user", content: RULES }, ...history, { role: "user", content: now }];
+  }
+
+  async function send(text) {
+    text = (text || "").trim();
+    if (!text || busy || !ai) return;
+    const s = song();
+    if (s.example) { // keep the example intact: start a real song from it
+      const n = blankSong(); store.songs.unshift(n); store.active = n.id;
+    }
+    const input = buildInput(text);
+    song().turns.push({ role: "user", content: text });
+    $("input").value = ""; autosize();
+    busy = true; ctl = new AbortController(); save(); renderAll();
+    try {
+      const out = await ai.json(input, { cache: false, signal: ctl.signal });
+      const reply = out && typeof out.reply === "string" && out.reply.trim() ? out.reply.trim() : "曲シートを更新しました。";
+      const choices = Array.isArray(out && out.choices) ? out.choices.filter((c) => typeof c === "string" && c.trim()).slice(0, 4) : [];
+      const turn = { role: "assistant", content: reply, choices };
+      const sp = out && out.spec;
+      if (sp && typeof sp === "object" && (sp.lyrics || sp.style)) {
+        const clean = {};
+        for (const f of FIELDS) clean[f] = sp[f] == null ? "" : (f === "bpm" ? String(sp[f]).replace(/\D/g, "").slice(0, 3) : String(sp[f]));
+        const cur = song();
+        cur.versions.push(clean); cur.current = cur.versions.length - 1;
+        if (clean.title) cur.name = clean.title;
+        turn.made = true;
+      }
+      song().turns.push(turn);
+    } catch (e) {
+      const code = e && e.code;
+      if (code !== "cancelled") song().turns.push({ role: "assistant", content: ERR[code] || "うまくいきませんでした。もう一度送ってみてください。", error: true });
+      if (code === "not_granted" || code === "sampling_disabled") { ai = null; $("noAi").hidden = false; }
+    } finally {
+      busy = false; ctl = null; save(); renderAll();
+    }
+  }
+
+  $("compose").addEventListener("submit", (e) => { e.preventDefault(); send($("input").value); });
+  $("input").addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && !e.shiftKey && !e.isComposing && window.matchMedia("(min-width: 861px)").matches) { e.preventDefault(); send($("input").value); }
+  });
+  $("stop").addEventListener("click", () => ctl && ctl.abort());
+  function autosize() { const t = $("input"); t.style.height = "auto"; t.style.height = Math.min(160, t.scrollHeight) + "px"; }
+  $("input").addEventListener("input", autosize);
+
+  // ---------- start ----------
+  load(); renderAll();
+  const claudeRT = window.claude;
+  if (claudeRT && typeof claudeRT.use === "function") {
+    claudeRT.use("sample").then((s) => { ai = s || null; $("noAi").hidden = !!ai; renderAll(); }, () => { $("noAi").hidden = false; });
+  } else {
+    $("noAi").hidden = false;
+  }
+})();
+</script>
