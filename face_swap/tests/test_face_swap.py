@@ -479,11 +479,8 @@ def test_facemint_network_error_on_submit_is_not_retried():
         p.submit(_inputs())
 
 
-def test_production_facemint_needs_key():
-    c = Config()
-    c.APP_ENV, c.SECRET_KEY, c.SAFETY, c.STORAGE = "production", "x", "claude", "r2"
-    c.OWNER_EMAIL, c.OWNER_PASSWORD_HASH = "a@b", "h"
-    c.FACESWAP_PROVIDER, c.FACEMINT_API_KEY = "facemint", ""
+def test_production_facemint_needs_key(monkeypatch):
+    c = _prod_cfg(monkeypatch, FACEMINT_API_KEY="")
     with pytest.raises(RuntimeError, match="FACEMINT_API_KEY"):
         c.validate()
     c.FACEMINT_API_KEY = "k"
@@ -609,3 +606,33 @@ def test_c2pa_cert_is_created_on_first_start(tmp_path):
     before = (tmp_path / "s" / "chain.pem").read_bytes()
     ensure_cert(c)  # does not replace an existing certificate
     assert (tmp_path / "s" / "chain.pem").read_bytes() == before
+
+
+def _prod_cfg(monkeypatch, **kw):
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "x")
+    c = Config()
+    c.APP_ENV, c.SECRET_KEY, c.SAFETY, c.STORAGE = "production", "x", "claude", "r2"
+    c.OWNER_EMAIL, c.OWNER_PASSWORD_HASH = "a@b", "h"
+    c.FACESWAP_PROVIDER, c.FACEMINT_API_KEY = "facemint", "k"
+    c.R2_ENDPOINT = "https://0123abcd.r2.cloudflarestorage.com"
+    c.R2_BUCKET, c.R2_ACCESS_KEY_ID, c.R2_SECRET_ACCESS_KEY = "face-swap", "id", "secret"
+    for k, v in kw.items():
+        setattr(c, k, v)
+    return c
+
+
+def test_r2_endpoint_must_be_a_url(monkeypatch):
+    _prod_cfg(monkeypatch).validate()
+    _prod_cfg(monkeypatch, R2_ENDPOINT="https://0123abcd.eu.r2.cloudflarestorage.com").validate()
+    bad = _prod_cfg(monkeypatch, R2_ENDPOINT="2705b297833defda33fc24bdf1ed16b6")
+    with pytest.raises(RuntimeError) as e:
+        bad.validate()
+    assert "R2_ENDPOINT" in str(e.value) and "2705b297" not in str(e.value)
+
+
+def test_missing_r2_and_anthropic_keys_are_named(monkeypatch):
+    c = _prod_cfg(monkeypatch, R2_SECRET_ACCESS_KEY="")
+    monkeypatch.delenv("ANTHROPIC_API_KEY")
+    with pytest.raises(RuntimeError) as e:
+        c.validate()
+    assert "R2_SECRET_ACCESS_KEY" in str(e.value) and "ANTHROPIC_API_KEY" in str(e.value)

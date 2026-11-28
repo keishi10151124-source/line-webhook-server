@@ -101,6 +101,16 @@ class Config:
                 problems.append("FACESWAP_PROVIDER must be a real provider in production")
             if self.STORAGE != "r2":
                 problems.append("STORAGE must be 'r2' in production")
+            if self.STORAGE == "r2":
+                import re
+                if not re.fullmatch(r"https://[a-z0-9]+\.(?:[a-z]+\.)?r2\.cloudflarestorage\.com/?", self.R2_ENDPOINT.strip()):
+                    problems.append("R2_ENDPOINT must look like https://<account id>.r2.cloudflarestorage.com "
+                                    "(value not shown)")
+                for name in ("R2_BUCKET", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY"):
+                    if not getattr(self, name).strip():
+                        problems.append(f"{name} must be set")
+                if not os.environ.get("ANTHROPIC_API_KEY", "").strip() and self.SAFETY == "claude":
+                    problems.append("ANTHROPIC_API_KEY must be set")
             if self.FACESWAP_PROVIDER == "facemint" and not self.FACEMINT_API_KEY:
                 problems.append("FACEMINT_API_KEY must be set to use Facemint")
             if not (self.OWNER_EMAIL and self.OWNER_PASSWORD_HASH):
