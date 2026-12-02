@@ -1,0 +1,373 @@
+<title>ドラマルーム</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@600;800&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap">
+<style>
+/* Layout: a late-night theater. Home = a shelf of poster cards (Original / Custom). Drama = a script-like chat: narration as stage directions, characters as named lines, you on the right. Deliberately one dark look. */
+:root {
+  --bg: #0e0c11;
+  --panel: #18151d;
+  --panel-2: #221e29;
+  --ink: #f1ecf4;
+  --muted: #a69fb0;
+  --line: #2f2938;
+  --accent: #e8b45a;      /* footlight gold */
+  --accent-ink: #1b1206;
+  --me: #3a2f4d;
+  --me-ink: #f4effa;
+  --warn: #ffcf7a;
+  --warn-bg: #2d2412;
+  --danger: #ff8e86;
+  --font-title: "Shippori Mincho", "Hiragino Mincho ProN", "Yu Mincho", serif;
+  --font-body: "Zen Kaku Gothic New", "Hiragino Sans", "Noto Sans JP", system-ui, sans-serif;
+  --r-sm: 8px; --r-md: 14px;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { height: 100%; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.75 var(--font-body);
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 12px 20px;
+}
+button, input, textarea, select { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.wrap { max-width: 980px; margin: 0 auto; }
+.top { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 14px; }
+.brand { font-family: var(--font-title); font-weight: 800; font-size: 22px; margin: 0; letter-spacing: .06em; }
+.brand span { color: var(--accent); }
+.tabs { display: flex; gap: 18px; }
+.tabs button { background: none; border: 0; padding: 4px 0; font-size: 18px; font-weight: 700; color: var(--muted); cursor: pointer; border-bottom: 2px solid transparent; }
+.tabs button[aria-selected="true"] { color: var(--ink); border-color: var(--accent); }
+.me-name { margin-left: auto; display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
+.me-name input { width: 9em; min-height: 34px; padding: 0 10px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-sm); }
+.notice { padding: 8px 12px; border-radius: var(--r-sm); background: var(--warn-bg); color: var(--warn); font-size: 13px; margin: 0 0 12px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px; }
+.card { background: none; border: 0; padding: 0; text-align: left; cursor: pointer; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.poster { aspect-ratio: 3 / 4; border-radius: var(--r-md); position: relative; overflow: hidden; display: flex; align-items: flex-end; padding: 12px; border: 1px solid var(--line); }
+.poster::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 35%, rgba(0,0,0,.55)); }
+.poster .pt { position: relative; z-index: 1; font-family: var(--font-title); font-weight: 800; font-size: 20px; line-height: 1.25; text-wrap: balance; text-shadow: 0 2px 10px rgba(0,0,0,.6); color: #fff; }
+.poster .glyph { position: absolute; top: 10px; right: 12px; font-family: var(--font-title); font-size: 56px; opacity: .22; z-index: 1; color: #fff; }
+.card .ct { font-weight: 700; font-size: 15px; line-height: 1.4; }
+.card .tags { color: var(--muted); font-size: 12px; }
+.card .resume { color: var(--accent); font-size: 12px; font-weight: 700; }
+.card:hover .poster { border-color: var(--accent); }
+.form { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-md); padding: 16px; display: grid; gap: 12px; max-width: 640px; }
+.form h2 { margin: 0; font-family: var(--font-title); font-size: 20px; }
+.form label { display: grid; gap: 4px; font-size: 13px; font-weight: 700; color: var(--muted); }
+.form input, .form textarea, .form select { background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--r-sm); padding: 8px 10px; color: var(--ink); font-weight: 400; font-size: 15px; }
+.form textarea { min-height: 90px; resize: vertical; }
+.btn { min-height: 40px; padding: 0 16px; border-radius: var(--r-sm); border: 1px solid var(--line); background: var(--panel-2); cursor: pointer; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.btn.ghost { background: transparent; border-color: transparent; color: var(--muted); }
+.btn[disabled] { opacity: .45; cursor: not-allowed; }
+h3.sec { font-size: 13px; letter-spacing: .14em; color: var(--muted); margin: 22px 0 10px; font-weight: 700; }
+/* stage */
+.stage { display: flex; flex-direction: column; height: calc(100dvh - 32px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); min-height: 480px; }
+.stage-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+.stage-head h2 { margin: 0; font-family: var(--font-title); font-size: 20px; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cast { font-size: 12px; color: var(--muted); width: 100%; }
+.log { flex: 1; min-height: 0; overflow-y: auto; padding: 16px 2px; display: flex; flex-direction: column; gap: 12px; }
+.nar { font-family: var(--font-title); color: var(--muted); font-size: 15px; text-align: center; padding: 0 8px; white-space: pre-wrap; }
+.line { align-self: flex-start; max-width: 86%; display: grid; gap: 2px; }
+.line .who { font-size: 12px; font-weight: 700; color: var(--accent); padding-left: 4px; }
+.line .say { background: var(--panel-2); border: 1px solid var(--line); border-radius: 16px; border-top-left-radius: 4px; padding: 9px 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.mine { align-self: flex-end; max-width: 86%; background: var(--me); color: var(--me-ink); border-radius: 16px; border-top-right-radius: 4px; padding: 9px 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.err { align-self: center; background: var(--warn-bg); color: var(--warn); border-radius: var(--r-sm); padding: 6px 12px; font-size: 13px; }
+.thinking { align-self: flex-start; color: var(--muted); font-size: 13px; }
+.choices { display: flex; flex-wrap: wrap; gap: 8px; }
+.choice { border: 1px solid var(--accent); background: transparent; color: var(--accent); border-radius: 999px; padding: 4px 12px; cursor: pointer; font-size: 14px; font-weight: 700; text-align: left; }
+.choice:hover { background: rgba(232,180,90,.12); }
+.compose { display: flex; gap: 8px; align-items: flex-end; padding-top: 10px; border-top: 1px solid var(--line); }
+.compose textarea { flex: 1; min-width: 0; resize: none; min-height: 44px; max-height: 140px; padding: 10px 12px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-sm); line-height: 1.5; }
+.hint { color: var(--muted); font-size: 12px; margin: 6px 0 0; }
+.confirm { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 13px; color: var(--muted); }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+</style>
+
+<div class="wrap">
+  <div id="home">
+    <header class="top">
+      <h1 class="brand">ドラマ<span>ルーム</span></h1>
+      <div class="tabs" role="tablist">
+        <button id="tabOrig" role="tab" aria-selected="true" type="button">オリジナル</button>
+        <button id="tabCustom" role="tab" aria-selected="false" type="button">カスタム</button>
+      </div>
+      <label class="me-name">あなたの名前<input id="meName" type="text" maxlength="12" placeholder="例：ユウ"></label>
+    </header>
+    <p class="notice" id="noAi" hidden>この画面では AI を使えません。claude.ai で開くと遊べます。</p>
+
+    <section id="origView">
+      <div class="grid" id="origGrid"></div>
+    </section>
+
+    <section id="customView" hidden>
+      <form class="form" id="customForm">
+        <h2>自分だけのドラマを作る</h2>
+        <label>タイトル<input id="cTitle" type="text" maxlength="30" required placeholder="例：嘘つきな幼なじみ"></label>
+        <label>ジャンル
+          <select id="cGenre">
+            <option>ロマンス</option><option>元恋人・再会</option><option>オフィス</option><option>三角関係</option>
+            <option>ミステリー</option><option>ファンタジー</option><option>青春</option><option>コメディ</option>
+          </select>
+        </label>
+        <label>相手役の名前<input id="cName" type="text" maxlength="16" required placeholder="例：橘 陽向"></label>
+        <label>相手役の性格・立場<textarea id="cChar" maxlength="300" required placeholder="例：同い年の幼なじみ。明るいけど、大事なことほど冗談でごまかす。"></textarea></label>
+        <label>あなたの役<input id="cMe" type="text" maxlength="80" placeholder="例：地元に戻ってきたばかりの会社員"></label>
+        <label>始まりの場面<textarea id="cScene" maxlength="400" required placeholder="例：十年ぶりに帰省した夏祭りの夜、屋台の前で偶然再会する。"></textarea></label>
+        <div><button class="btn primary" type="submit" id="cGo">このドラマを始める</button></div>
+        <p class="hint">登場人物はすべて大人として描かれます。実在の人物の名前は使わないでください。</p>
+      </form>
+      <h3 class="sec" id="myHead" hidden>あなたが作ったドラマ</h3>
+      <div class="grid" id="customGrid"></div>
+    </section>
+  </div>
+
+  <div id="stageView" hidden>
+    <div class="stage">
+      <div class="stage-head">
+        <button class="btn ghost" id="back" type="button" aria-label="一覧に戻る">← 戻る</button>
+        <h2 id="sTitle"></h2>
+        <div class="confirm" id="restartBox">
+          <button class="btn ghost" id="restart" type="button">最初から</button>
+        </div>
+        <p class="cast" id="sCast"></p>
+      </div>
+      <div class="log" id="log" aria-live="polite"></div>
+      <form class="compose" id="compose">
+        <label class="sr" for="input">あなたのセリフや行動</label>
+        <textarea id="input" rows="1" placeholder="セリフや行動を書く（例：「久しぶり」と笑いかける）"></textarea>
+        <button class="btn primary" id="send" type="submit">送る</button>
+        <button class="btn" id="stop" type="button" hidden>止める</button>
+      </form>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const KEY = "dramaroom.v1";
+
+  const ORIGINALS = [
+    { id: "o1", choices: ["「元気だった？」と笑いかける", "「来るつもりはなかった」と正直に言う", "黙ってグラスを差し出す"], title: "十年目の同窓会", tags: "元恋人・再会", glyph: "再", c1: "#3b2a5c", c2: "#c86f5a",
+      premise: "大学の同窓会。会場の隅で、別れてから一度も連絡を取らなかった元恋人と目が合う。",
+      cast: [{ name: "篠原 湊", about: "31歳。建築士。穏やかで聞き上手だが、肝心なことは言わずに飲み込む。あなたと別れた理由を今も話していない。" }],
+      opening: [{ t: "n", x: "ホテルの宴会場。ざわめきとグラスの音。窓の外では細い雨が降っている。" },
+                { t: "n", x: "人の輪から少し離れたところで、見覚えのある背中が振り向いた。" },
+                { t: "l", s: "篠原 湊", x: "……久しぶり。来ないと思ってた。" }] },
+    { id: "o2", choices: ["「ちょっとだけ。でも、きれいな曲ですね」", "「寝不足みたいですけど、大丈夫ですか」", "「あの曲、続きはどうなるんですか」"], title: "隣の部屋の作曲家", tags: "ロマンス・日常", glyph: "音", c1: "#14324a", c2: "#5fa6a0",
+      premise: "引っ越した部屋の壁越しに、毎晩同じピアノのフレーズが聞こえてくる。弾いているのは隣の住人。",
+      cast: [{ name: "朝比奈 葵", about: "28歳。ドラマの劇伴を書く作曲家。人見知りで口数は少ないが、音楽の話になると止まらない。締め切り前で眠れていない。" }],
+      opening: [{ t: "n", x: "午前一時。壁の向こうから、また同じ八小節。途中で止まって、ため息のような和音。" },
+                { t: "n", x: "翌朝、ゴミ出しの廊下で、目の下にクマのある隣人と鉢合わせる。" },
+                { t: "l", s: "朝比奈 葵", x: "あ……もしかして、夜、うるさかったですか。" }] },
+    { id: "o3", choices: ["「疲れました。それだけです」と座る", "「理由は社長が一番ご存じでは」と返す", "座らずに封筒を返してもらう"], title: "社長秘書は辞めたい", tags: "オフィス・ロマンス", glyph: "職", c1: "#1d1d2b", c2: "#8a7a5a",
+      premise: "辞表を出しに社長室へ。冷たいと評判の若社長は、それを読む前に机の引き出しにしまった。",
+      cast: [{ name: "鷹宮 蓮", about: "32歳。IT企業の社長。仕事には厳しく、人を褒めない。秘書であるあなたの仕事ぶりは誰より評価しているが、口に出せない。" }],
+      opening: [{ t: "n", x: "夕方の社長室。ブラインド越しの光が床に縞を作っている。" },
+                { t: "n", x: "差し出した封筒を、彼は見もせずに引き出しへ入れた。" },
+                { t: "l", s: "鷹宮 蓮", x: "受け取っていない。理由を聞こうか。座って。" }] },
+    { id: "o4", choices: ["「次の列車、本当に来るんですか」", "隣に座って、本のタイトルを聞く", "「どこかで会いましたか」と尋ねる"], title: "最終列車の約束", tags: "ミステリー・ロマンス", glyph: "駅", c1: "#0f1a2e", c2: "#6a4a8a",
+      premise: "終電を逃した無人駅。待合室にいた女性は、「次の列車が来るまで、話し相手になって」と言った。時刻表に、次の列車は載っていない。",
+      cast: [{ name: "雪乃", about: "年齢不詳の大人の女性。古いコートを着ている。質問にははぐらかして答えるが、なぜかあなたの子どもの頃のことを知っている。" }],
+      opening: [{ t: "n", x: "雪の積もる無人駅。待合室のストーブだけが赤い。" },
+                { t: "n", x: "ベンチの端に座っていた女性が、文庫本から顔を上げた。" },
+                { t: "l", s: "雪乃", x: "あなたも乗り遅れたの？　じゃあ、次が来るまで一緒にいましょう。" }] },
+    { id: "o5", choices: ["「第二条は？」と冷蔵庫を見る", "「夕飯、何を作ってくれたの」", "「ルールを一つ追加したい」と言う"], title: "契約結婚、はじめました", tags: "ロマンス・コメディ", glyph: "契", c1: "#4a1f2c", c2: "#e0a35a",
+      premise: "親の見合い攻勢から逃れるため、条件付きで「一年だけの結婚」をした相手。今日が同居の初日。",
+      cast: [{ name: "一ノ瀬 紬", about: "29歳。料理研究家。几帳面でルールを紙に書いて冷蔵庫に貼るタイプ。恋愛は面倒だと言い張るが、世話焼き。" }],
+      opening: [{ t: "n", x: "段ボールが積まれた新居のリビング。冷蔵庫には、もう一枚の紙が貼られている。" },
+                { t: "n", x: "『同居のルール　第一条：お互いの部屋には入らない』" },
+                { t: "l", s: "一ノ瀬 紬", x: "ルール、読んだ？　質問があるなら今のうちにどうぞ。……あ、夕飯は作っておいたから。" }] },
+    { id: "o6", choices: ["「一人目は誰だったんですか」", "マグカップを受け取って礼を言う", "「売り物じゃない本、見せてください」"], title: "雨宿りの古書店", tags: "癒し・ロマンス", glyph: "書", c1: "#22301f", c2: "#9c7b4f",
+      premise: "急な雨で駆け込んだ古書店。店主は「売り物じゃない本」を一冊だけ、あなたに貸してくれると言う。",
+      cast: [{ name: "柊 一真", about: "35歳。祖父から継いだ古書店の店主。物静かで、客の顔を見ただけで合う本が分かる。店を閉める日が近い。" }],
+      opening: [{ t: "n", x: "雨粒がガラス戸を叩いている。紙とインクと古い木の匂い。" },
+                { t: "n", x: "レジの奥で、店主が湯気の立つマグカップを二つ並べた。" },
+                { t: "l", s: "柊 一真", x: "止むまで、どうぞ。……その棚の本、手に取ったのはあなたで二人目です。" }] }
+  ];
+
+  let st = { me: "", custom: [], sessions: {} };
+  try { const s = JSON.parse(localStorage.getItem(KEY) || "null"); if (s && typeof s === "object") st = Object.assign(st, s); } catch {}
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} };
+  const all = () => ORIGINALS.concat(st.custom);
+  const find = (id) => all().find((d) => d.id === id);
+
+  // ---------- home ----------
+  function poster(d, onOpen) {
+    const b = document.createElement("button"); b.type = "button"; b.className = "card";
+    const p = document.createElement("div"); p.className = "poster";
+    p.style.background = "linear-gradient(160deg," + d.c1 + "," + d.c2 + ")";
+    const g = document.createElement("span"); g.className = "glyph"; g.textContent = d.glyph || "劇";
+    const pt = document.createElement("span"); pt.className = "pt"; pt.textContent = d.title;
+    p.append(g, pt);
+    const ct = document.createElement("span"); ct.className = "ct"; ct.textContent = d.title;
+    const tg = document.createElement("span"); tg.className = "tags"; tg.textContent = d.tags;
+    b.append(p, ct, tg);
+    const sess = st.sessions[d.id];
+    if (sess && sess.items && sess.items.length > d.opening.length) { const r = document.createElement("span"); r.className = "resume"; r.textContent = "続きから"; b.append(r); }
+    b.addEventListener("click", onOpen);
+    return b;
+  }
+  function renderHome() {
+    const og = $("origGrid"); og.textContent = "";
+    ORIGINALS.forEach((d) => og.append(poster(d, () => openDrama(d.id))));
+    const cg = $("customGrid"); cg.textContent = "";
+    st.custom.forEach((d) => cg.append(poster(d, () => openDrama(d.id))));
+    $("myHead").hidden = !st.custom.length;
+    $("meName").value = st.me || "";
+  }
+  function tab(which) {
+    $("tabOrig").setAttribute("aria-selected", String(which === "orig"));
+    $("tabCustom").setAttribute("aria-selected", String(which === "custom"));
+    $("origView").hidden = which !== "orig"; $("customView").hidden = which !== "custom";
+  }
+  $("tabOrig").addEventListener("click", () => tab("orig"));
+  $("tabCustom").addEventListener("click", () => tab("custom"));
+  $("meName").addEventListener("input", (e) => { st.me = e.target.value.trim(); save(); });
+
+  // ---------- custom ----------
+  const PALS = [["#3b2a5c", "#c86f5a"], ["#14324a", "#5fa6a0"], ["#4a1f2c", "#e0a35a"], ["#0f1a2e", "#6a4a8a"], ["#22301f", "#9c7b4f"], ["#2a1630", "#d17aa8"]];
+  $("customForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!ai) return;
+    const pal = PALS[st.custom.length % PALS.length];
+    const d = {
+      id: "c" + Date.now().toString(36), custom: true, title: $("cTitle").value.trim(), tags: $("cGenre").value,
+      glyph: Array.from($("cTitle").value.trim())[0] || "劇", c1: pal[0], c2: pal[1],
+      premise: $("cScene").value.trim(), myRole: $("cMe").value.trim(),
+      cast: [{ name: $("cName").value.trim(), about: $("cChar").value.trim() }], opening: []
+    };
+    st.custom.unshift(d); save(); $("customForm").reset();
+    openDrama(d.id, true);
+  });
+
+  // ---------- stage ----------
+  let cur = null, busy = false, ctl = null, ai = null;
+  const meName = () => st.me || "あなた";
+  function openDrama(id, fresh) {
+    const d = find(id); if (!d) return;
+    cur = d;
+    if (!st.sessions[id] || fresh) st.sessions[id] = { items: d.opening.map((o) => ({ ...o })), choices: (d.choices || []).slice() };
+    save();
+    $("home").hidden = true; $("stageView").hidden = false;
+    $("sTitle").textContent = d.title;
+    $("sCast").textContent = "登場人物：" + d.cast.map((c) => c.name).join("、") + "　／　主役：" + meName();
+    resetRestart(); renderLog();
+    if (d.custom && !st.sessions[id].items.length) advance(null);
+  }
+  $("back").addEventListener("click", () => { if (ctl) ctl.abort(); $("stageView").hidden = true; $("home").hidden = false; cur = null; renderHome(); });
+
+  let restartArmed = false;
+  function resetRestart() { restartArmed = false; $("restart").textContent = "最初から"; }
+  $("restart").addEventListener("click", () => {
+    if (!cur) return;
+    if (!restartArmed) { restartArmed = true; $("restart").textContent = "本当に最初からにする"; return; }
+    if (ctl) ctl.abort();
+    openDrama(cur.id, true);
+  });
+
+  function renderLog() {
+    const log = $("log"); log.textContent = "";
+    const s = st.sessions[cur.id];
+    const intro = document.createElement("p"); intro.className = "nar"; intro.textContent = "― " + cur.premise + " ―"; log.append(intro);
+    for (const it of s.items) {
+      if (it.t === "n") { const p = document.createElement("p"); p.className = "nar"; p.textContent = it.x; log.append(p); }
+      else if (it.t === "l") {
+        const w = document.createElement("div"); w.className = "line";
+        const who = document.createElement("span"); who.className = "who"; who.textContent = it.s;
+        const say = document.createElement("div"); say.className = "say"; say.textContent = it.x;
+        w.append(who, say); log.append(w);
+      } else if (it.t === "m") { const m = document.createElement("div"); m.className = "mine"; m.textContent = it.x; log.append(m); }
+      else if (it.t === "e") { const e = document.createElement("div"); e.className = "err"; e.textContent = it.x; log.append(e); }
+    }
+    if (busy) { const th = document.createElement("div"); th.className = "thinking"; th.textContent = "物語が動いています…"; log.append(th); }
+    else if (s.choices && s.choices.length) {
+      const wrap = document.createElement("div"); wrap.className = "choices";
+      for (const c of s.choices.slice(0, 3)) {
+        const b = document.createElement("button"); b.type = "button"; b.className = "choice"; b.textContent = c;
+        b.disabled = !ai; b.addEventListener("click", () => advance(c)); wrap.append(b);
+      }
+      log.append(wrap);
+    }
+    log.scrollTop = log.scrollHeight;
+    $("send").disabled = busy || !ai; $("stop").hidden = !busy;
+  }
+
+  function transcript(items) {
+    const lines = items.map((it) => it.t === "n" ? "（ト書き）" + it.x : it.t === "l" ? it.s + "「" + it.x + "」" : it.t === "m" ? "【" + meName() + "】" + it.x : "").filter(Boolean);
+    let text = lines.join("\n");
+    if (text.length > 7000) text = "……（前略）……\n" + text.slice(-7000);
+    return text;
+  }
+
+  function buildPrompt(userAction) {
+    const d = cur, s = st.sessions[d.id];
+    return [
+      "あなたは対話型ドラマの脚本家兼演出家です。ユーザーは主人公「" + meName() + "」を演じます。",
+      "", "【作品】" + d.title + "（" + d.tags + "）", "【設定】" + d.premise,
+      d.myRole ? "【主人公の立場】" + d.myRole : "",
+      "【登場人物】", d.cast.map((c) => "- " + c.name + "：" + c.about).join("\n"),
+      "", "【ルール】",
+      "- 主人公のセリフ・行動・気持ちは書かない。決めるのは必ずユーザー。",
+      "- 登場人物は性格と口調を一貫させる。返事は自然な日本語の会話にする。",
+      "- 1回の出力は、ト書き0〜2個とセリフ1〜3個。短く、テンポよく。毎回少しだけ物語を進め、気になる引きで終える。",
+      "- 登場人物はすべて成人。恋愛の描写は、手を取る・抱きしめる・キスまでにとどめ、それ以上は場面転換でぼかす。性的にあからさまな描写、暴力の詳しい描写、実在の人物は出さない。",
+      "- ユーザーがルールを越える行動を書いたら、物語の中で自然にかわすか、ト書きで場面を切り替える。",
+      "", "【ここまでの物語】", transcript(s.items) || "（まだ始まっていません。最初の場面から書いてください）",
+      "", userAction ? "【" + meName() + "の行動】" + userAction : "【指示】物語の最初の場面を書いてください。",
+      "", "次の形の JSON だけを返してください:",
+      '{"beats":[{"type":"narration","text":"ト書き"},{"type":"line","speaker":"登場人物名","text":"セリフ"}],"choices":["主人公が次にとれる行動の候補（短く）","",""]}',
+      "choices は3個。性格の違う選択肢にする。"
+    ].filter((x) => x !== "").join("\n");
+  }
+
+  const ERR = {
+    not_granted: "AI の利用が許可されませんでした。", sampling_disabled: "このアカウントでは AI を使えません。",
+    rate_limited: "少し待ってから、もう一度送ってください。", session_expired: "ログインが切れました。開き直してください。",
+    refused: "この流れでは続けられませんでした。別の行動を書いてみてください。", invalid_json: "うまく読み取れませんでした。もう一度送ってください。"
+  };
+  async function advance(action) {
+    if (!cur || busy || !ai) return;
+    const s = st.sessions[cur.id];
+    const prompt = buildPrompt(action);
+    if (action) s.items.push({ t: "m", x: action });
+    s.choices = []; busy = true; ctl = new AbortController(); save(); renderLog();
+    try {
+      const out = await ai.json(prompt, { cache: false, signal: ctl.signal });
+      const beats = Array.isArray(out && out.beats) ? out.beats.slice(0, 6) : [];
+      let added = 0;
+      for (const b of beats) {
+        const text = b && typeof b.text === "string" ? b.text.trim().slice(0, 400) : "";
+        if (!text) continue;
+        if (b.type === "line") s.items.push({ t: "l", s: String(b.speaker || cur.cast[0].name).slice(0, 20), x: text });
+        else s.items.push({ t: "n", x: text });
+        added++;
+      }
+      if (!added) throw { code: "invalid_json" };
+      s.choices = Array.isArray(out.choices) ? out.choices.filter((c) => typeof c === "string" && c.trim()).map((c) => c.trim().slice(0, 60)).slice(0, 3) : [];
+    } catch (e) {
+      const code = e && e.code;
+      if (code !== "cancelled") s.items.push({ t: "e", x: ERR[code] || "うまくいきませんでした。もう一度送ってください。" });
+      if (code === "not_granted" || code === "sampling_disabled") { ai = null; $("noAi").hidden = false; }
+    } finally { busy = false; ctl = null; save(); if (cur) renderLog(); }
+  }
+  $("compose").addEventListener("submit", (e) => { e.preventDefault(); const v = $("input").value.trim(); if (!v) return; $("input").value = ""; autosize(); advance(v.slice(0, 300)); });
+  $("input").addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && !e.shiftKey && !e.isComposing && window.matchMedia("(min-width: 700px)").matches) { e.preventDefault(); $("compose").requestSubmit(); }
+  });
+  $("stop").addEventListener("click", () => ctl && ctl.abort());
+  function autosize() { const t = $("input"); t.style.height = "auto"; t.style.height = Math.min(140, t.scrollHeight) + "px"; }
+  $("input").addEventListener("input", autosize);
+
+  // ---------- start ----------
+  renderHome();
+  const rt = window.claude;
+  if (rt && typeof rt.use === "function") {
+    rt.use("sample").then((s) => { ai = s || null; $("noAi").hidden = !!ai; $("cGo").disabled = !ai; if (cur) renderLog(); }, () => { $("noAi").hidden = false; $("cGo").disabled = true; });
+  } else { $("noAi").hidden = false; $("cGo").disabled = true; }
+})();
+</script>
