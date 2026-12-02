@@ -83,6 +83,11 @@ h3.sec { font-size: 13px; letter-spacing: .14em; color: var(--muted); margin: 22
 .compose { display: flex; gap: 8px; align-items: flex-end; padding-top: 10px; border-top: 1px solid var(--line); }
 .compose textarea { flex: 1; min-width: 0; resize: none; min-height: 44px; max-height: 140px; padding: 10px 12px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-sm); line-height: 1.5; }
 .hint { color: var(--muted); font-size: 12px; margin: 6px 0 0; }
+.voicebar { display: flex; gap: 6px; align-items: center; }
+.voicebar select { min-height: 34px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-sm); padding: 0 6px; font-size: 13px; }
+.line .row { display: flex; gap: 6px; align-items: flex-end; }
+.replay { background: none; border: 1px solid var(--line); color: var(--muted); border-radius: 999px; width: 30px; height: 30px; cursor: pointer; flex: none; font-size: 12px; }
+.replay:hover { color: var(--accent); border-color: var(--accent); }
 .confirm { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 13px; color: var(--muted); }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 </style>
@@ -130,6 +135,11 @@ h3.sec { font-size: 13px; letter-spacing: .14em; color: var(--muted); margin: 22
       <div class="stage-head">
         <button class="btn ghost" id="back" type="button" aria-label="一覧に戻る">← 戻る</button>
         <h2 id="sTitle"></h2>
+        <div class="voicebar" id="voiceBar" hidden>
+          <button class="btn ghost" id="voiceToggle" type="button" aria-pressed="true">🔊 声あり</button>
+          <label class="sr" for="voiceSel">相手役の声</label>
+          <select id="voiceSel"><option value="airy">声 A</option><option value="glassy">声 B</option><option value="rounded">声 C</option><option value="buttery">声 D</option></select>
+        </div>
         <div class="confirm" id="restartBox">
           <button class="btn ghost" id="restart" type="button">最初から</button>
         </div>
@@ -190,7 +200,7 @@ h3.sec { font-size: 13px; letter-spacing: .14em; color: var(--muted); margin: 22
                 { t: "l", s: "柊 一真", x: "止むまで、どうぞ。……その棚の本、手に取ったのはあなたで二人目です。" }] }
   ];
 
-  let st = { me: "", custom: [], sessions: {} };
+  let st = { me: "", custom: [], sessions: {}, voiceOn: true, voices: {} };
   try { const s = JSON.parse(localStorage.getItem(KEY) || "null"); if (s && typeof s === "object") st = Object.assign(st, s); } catch {}
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} };
   const all = () => ORIGINALS.concat(st.custom);
@@ -256,10 +266,11 @@ h3.sec { font-size: 13px; letter-spacing: .14em; color: var(--muted); margin: 22
     $("home").hidden = true; $("stageView").hidden = false;
     $("sTitle").textContent = d.title;
     $("sCast").textContent = "登場人物：" + d.cast.map((c) => c.name).join("、") + "　／　主役：" + meName();
-    resetRestart(); renderLog();
+    resetRestart(); renderLog(); syncVoiceUi();
+    if (!fresh || !d.custom) speak(st.sessions[id].items.filter((it) => it.t === "l").slice(-1));
     if (d.custom && !st.sessions[id].items.length) advance(null);
   }
-  $("back").addEventListener("click", () => { if (ctl) ctl.abort(); $("stageView").hidden = true; $("home").hidden = false; cur = null; renderHome(); });
+  $("back").addEventListener("click", () => { stopSpeaking(); if (ctl) ctl.abort(); $("stageView").hidden = true; $("home").hidden = false; cur = null; renderHome(); });
 
   let restartArmed = false;
   function resetRestart() { restartArmed = false; $("restart").textContent = "最初から"; }
@@ -280,7 +291,9 @@ h3.sec { font-size: 13px; letter-spacing: .14em; color: var(--muted); margin: 22
         const w = document.createElement("div"); w.className = "line";
         const who = document.createElement("span"); who.className = "who"; who.textContent = it.s;
         const say = document.createElement("div"); say.className = "say"; say.textContent = it.x;
-        w.append(who, say); log.append(w);
+        const row = document.createElement("div"); row.className = "row"; row.append(say);
+        if (tts) { const r = document.createElement("button"); r.type = "button"; r.className = "replay"; r.textContent = "▶"; r.setAttribute("aria-label", "このセリフを聞く"); r.addEventListener("click", () => speak([it], true)); row.append(r); }
+        w.append(who, row); log.append(w);
       } else if (it.t === "m") { const m = document.createElement("div"); m.className = "mine"; m.textContent = it.x; log.append(m); }
       else if (it.t === "e") { const e = document.createElement("div"); e.className = "err"; e.textContent = it.x; log.append(e); }
     }
@@ -335,6 +348,7 @@ h3.sec { font-size: 13px; letter-spacing: .14em; color: var(--muted); margin: 22
     const s = st.sessions[cur.id];
     const prompt = buildPrompt(action);
     if (action) s.items.push({ t: "m", x: action });
+    stopSpeaking();
     s.choices = []; busy = true; ctl = new AbortController(); save(); renderLog();
     try {
       const out = await ai.json(prompt, { cache: false, signal: ctl.signal });
@@ -348,6 +362,7 @@ h3.sec { font-size: 13px; letter-spacing: .14em; color: var(--muted); margin: 22
         added++;
       }
       if (!added) throw { code: "invalid_json" };
+      speak(s.items.slice(-added).filter((it) => it.t === "l"));
       s.choices = Array.isArray(out.choices) ? out.choices.filter((c) => typeof c === "string" && c.trim()).map((c) => c.trim().slice(0, 60)).slice(0, 3) : [];
     } catch (e) {
       const code = e && e.code;
@@ -363,10 +378,43 @@ h3.sec { font-size: 13px; letter-spacing: .14em; color: var(--muted); margin: 22
   function autosize() { const t = $("input"); t.style.height = "auto"; t.style.height = Math.min(140, t.scrollHeight) + "px"; }
   $("input").addEventListener("input", autosize);
 
+  // ---------- voice ----------
+  let tts = null;
+  const VOICES = ["airy", "glassy", "rounded", "buttery"];
+  function voiceFor(dramaId) {
+    if (st.voices[dramaId]) return st.voices[dramaId];
+    let h = 0; for (const ch of dramaId) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+    return VOICES[h % VOICES.length];
+  }
+  function syncVoiceUi() {
+    $("voiceBar").hidden = !tts;
+    if (!tts || !cur) return;
+    $("voiceToggle").textContent = st.voiceOn ? "🔊 声あり" : "🔇 声なし";
+    $("voiceToggle").setAttribute("aria-pressed", String(!!st.voiceOn));
+    $("voiceSel").value = voiceFor(cur.id);
+  }
+  function speak(items, force) {
+    if (!tts || !cur || !items.length || (!st.voiceOn && !force)) return;
+    const voice = voiceFor(cur.id);
+    const lines = items.map((it) => ({ text: it.x.slice(0, 600), voice, language: "ja" }));
+    tts.speak(lines).catch((e) => {
+      const code = e && e.code;
+      if (code === "not_granted") { tts = null; syncVoiceUi(); if (cur) renderLog(); }
+    });
+  }
+  function stopSpeaking() { try { tts && tts.stop(); } catch {} }
+  $("voiceToggle").addEventListener("click", () => { st.voiceOn = !st.voiceOn; if (!st.voiceOn) stopSpeaking(); save(); syncVoiceUi(); });
+  $("voiceSel").addEventListener("change", (e) => {
+    if (!cur) return; st.voices[cur.id] = e.target.value; save();
+    const last = st.sessions[cur.id].items.filter((it) => it.t === "l").slice(-1);
+    speak(last, true);
+  });
+
   // ---------- start ----------
   renderHome();
   const rt = window.claude;
   if (rt && typeof rt.use === "function") {
+    rt.use("tts").then((t) => { tts = t || null; syncVoiceUi(); if (cur) renderLog(); }, () => {});
     rt.use("sample").then((s) => { ai = s || null; $("noAi").hidden = !!ai; $("cGo").disabled = !ai; if (cur) renderLog(); }, () => { $("noAi").hidden = false; $("cGo").disabled = true; });
   } else { $("noAi").hidden = false; $("cGo").disabled = true; }
 })();
