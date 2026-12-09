@@ -7,14 +7,13 @@ from flask import Flask, request, jsonify
 import json
 import os
 from datetime import datetime
-import hashlib
-import hmac
-import base64
+
+from buzz import commands, line_api, store
 
 app = Flask(__name__)
 
-# ユーザー情報を保存するJSONファイル
-USERS_FILE = '/home/ubuntu/line-webhook-server/users.json'
+# ユーザー情報を保存するJSONファイル（以前は /home/ubuntu 固定で Render では動かなかった）
+USERS_FILE = os.environ.get('USERS_FILE', os.path.join(store.DATA_DIR, 'users.json'))
 
 def load_users():
     """保存されているユーザー情報を読み込む"""
@@ -25,6 +24,7 @@ def load_users():
 
 def save_users(users):
     """ユーザー情報を保存する"""
+    os.makedirs(os.path.dirname(USERS_FILE), exist_ok=True)
     with open(USERS_FILE, 'w', encoding='utf-8') as f:
         json.dump(users, f, ensure_ascii=False, indent=2)
 
@@ -65,7 +65,8 @@ def index():
         'endpoints': {
             '/webhook': 'POST - LINE Webhook endpoint',
             '/users': 'GET - List all registered users',
-            '/users/<user_id>': 'GET - Get specific user info'
+            '/users/<user_id>': 'GET - Get specific user info',
+            '/buzz/ranking?q=xxx': 'GET - YouTube buzz ranking (no AI)'
         }
     })
 
@@ -73,8 +74,11 @@ def index():
 def webhook():
     """LINE Webhookエンドポイント"""
     try:
-        # リクエストボディを取得
-        body = request.get_data(as_text=True)
+        # リクエストボディを取得し、LINEからの正しいリクエストか署名で確認
+        raw = request.get_data()
+        if not line_api.verify_signature(raw, request.headers.get('X-Line-Signature', '')):
+            return jsonify({'status': 'error', 'message': 'invalid signature'}), 403
+        body = raw.decode('utf-8')
         
         # JSONとしてパース
         events = json.loads(body)
@@ -114,6 +118,10 @@ def webhook():
                 
                 print(f"[{datetime.now()}] User registered/updated: {user_id}")
                 print(f"  Message: {message_text}")
+
+                # テキストはバズ分析アシスタントのコマンドとして処理
+                if message_type == 'text' and event.get('replyToken'):
+                    commands.handle(user_id, event['replyToken'], message_text)
             
             # フォローイベントの処理
             elif event_type == 'follow':
@@ -173,6 +181,19 @@ def search_users():
         'results': results,
         'count': len(results)
     })
+
+@app.route('/buzz/ranking', methods=['GET'])
+def buzz_ranking():
+    """AIを使わず、YouTubeのバズ度ランキングだけ返す（動作確認用）"""
+    from buzz import youtube
+    q = request.args.get('q', '')
+    shorts = request.args.get('shorts') == '1'
+    try:
+        videos = youtube.search(q, shorts_only=shorts) if q else youtube.trending()
+    except youtube.YouTubeError as e:
+        return jsonify({'error': str(e)}), 502
+    return jsonify({'query': q or 'trending', 'count': len(videos), 'videos': videos})
+
 
 if __name__ == '__main__':
     # 初期ユーザーファイルを作成

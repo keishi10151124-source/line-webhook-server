@@ -1,2 +1,6 @@
 flask==3.0.0
 gunicorn==21.2.0
+requests>=2.31
+requests-oauthlib>=2.0
+anthropic>=2.19
+pydantic>=2.7
